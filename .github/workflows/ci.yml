@@ -1,0 +1,33 @@
+name: DEV-Book checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            dev-book/client/package-lock.json
+            dev-book/server/package-lock.json
+      - name: Check client
+        working-directory: dev-book/client
+        run: |
+          npm ci
+          npm run lint
+          npm run build
+      - name: Test API
+        working-directory: dev-book/server
+        run: |
+          npm ci
+          npm test
