@@ -1,136 +1,74 @@
-# 📚 DEV-Book
+﻿# DEV-Book
 
-### Full-Stack Book & Knowledge-Sharing Platform
+DEV-Book is a moderated catalog of programming books and learning resources. Readers can browse approved resources, contributors can submit and track their own entries, and moderators review what goes public.
 
-DEV-Book is a full-stack Single Page Application (SPA)
-built with React, Node.js, Express.js and MongoDB.
+[Live demo](https://dev-book-jade.vercel.app/) · The live site shows the currently deployed version.
 
-The application allows users to create, manage and
-share book entries, organize knowledge about different
-technologies and topics, and provide links to useful
-learning resources and official documentation.
+**Stack** · React, Vite and CSS Modules · Node.js and Express · MongoDB and Mongoose · Google Cloud Storage
 
-## 🚀 Key Features
+## Walk through the app
 
-- User registration, login and logout
-- JWT-based authentication
-- Book catalog and detailed book pages
-- Create, read, update and delete operations (CRUD)
-- Protected routes and role-based access
-- Admin dashboard
-- Book submission approval and rejection
-- REST API integration
-- Form validation and error handling
-- Loading, error and empty states
-- Responsive web design
+1. **Submit and track.** Sign in and suggest a resource with a cover, a link and a description. **My submissions** shows whether each entry is awaiting review, approved or rejected. Authors can edit their entries and send them back for review.
+2. **Review.** An administrator opens the pending queue, checks the description and resource link, then approves or rejects the entry.
+3. **Browse.** The public catalog displays approved entries. Visitors can open a resource without signing in.
 
-## 🛠️ Technologies
+### My submissions
 
-| Frontend | Backend | Database & Tools |
-| --- | --- | --- |
-| React | Node.js | MongoDB |
-| JavaScript | Express.js | Mongoose |
-| HTML5 | REST API | Git & GitHub |
-| CSS3 / CSS Modules | JWT | Postman |
-| React Router | bcrypt | Vite |
-| Font Awesome | | |
+![Light theme showing a user's pending, approved and rejected submissions](docs/screenshots/my-submissions.webp)
 
-## 🖼️ Application Preview
-> 🚧 This project is under active development. Screenshots may reflect an earlier version of the application.
-<p align="center"><img src="https://github.com/lyklecharova/DEV-Book/blob/main/dev-book/client/public/project-image/home-page.png" alt="home" width="960"></p>
+### Moderation
 
-<h2>Project Screenshots:</h2>
-<p align="center"><img src="https://github.com/lyklecharova/DEV-Book/blob/main/dev-book/client/public/project-image/catalog-page.png" alt="catalog" width="960" height="540/"></p>
-<p align="center"><img src="https://github.com/lyklecharova/DEV-Book/blob/main/dev-book/client/public/project-image/catalog-page-with-dinamic-content.png" alt="catalog-with-content" width="960" height="540/"></p>
-<p align="center"><img src="https://github.com/lyklecharova/DEV-Book/blob/main/dev-book/client/public/project-image/login-page.png" alt="login" width="960" height="540/"></p>
-<p align="center"><img src="https://github.com/lyklecharova/DEV-Book/blob/main/dev-book/client/public/project-image/login-page-with-error.png" alt="login-error" width="960" height="540/"></p>
-<p align="center"><img src="https://github.com/lyklecharova/DEV-Book/blob/main/dev-book/client/public/project-image/register-page.png" alt="register" width="960" height="540/"></p>
-<p align="center"><img src="https://github.com/lyklecharova/DEV-Book/blob/main/dev-book/client/public/project-image/register-page-with-error-password.png" alt="register-error-password" width="960" height="540/"></p>
-<p align="center"><img src="https://github.com/lyklecharova/DEV-Book/blob/main/dev-book/client/public/project-image/register-page-with-error-incorrect-password.png" alt="register-error-incorrect-password" width="960" height="540/"></p>
-<p align="center"><img src="https://github.com/lyklecharova/DEV-Book/blob/main/dev-book/client/public/project-image/register-page-with-error-email.png" alt="register-error-email" width="960" height="540/"></p>
-<p align="center"><img src="https://github.com/lyklecharova/DEV-Book/blob/main/dev-book/client/public/project-image/error-page.png" alt="page-error" width="960" height="540/"></p>
+![Admin queue showing two pending resources with cover images, descriptions and review actions](docs/screenshots/moderation.webp)
 
+### Public catalog
 
-## ⚙️ Getting Started
+![Dark theme showing approved programming resources and links to their details](docs/screenshots/catalog.webp)
 
-Follow the instructions below to set up and run the
-project locally.
+Screenshots use sample data.
 
-### Prerequisites
+## Run locally
 
-- Node.js (compatible with the installed Vite version)
-- npm
-- Git
-- MongoDB (local or MongoDB Atlas)
-- Google Cloud Storage credentials for image storage
+Install Node.js 24, npm and MongoDB. Use a dedicated Google Cloud Storage bucket for local development if you want to try cover uploads.
 
-### 1. Clone the repository
+1. In `dev-book/server`, copy `.env.example` to `.env`. Set a private `JWT_SECRET`, a MongoDB connection string, and your development bucket and Google credentials. Keep the credentials file outside the repository. The cover URLs must be readable by site visitors. See the [server setup notes](dev-book/server/README.md).
+2. Install and start the server.
 
-```bash
-git clone https://github.com/lyklecharova/DEV-Book.git
-cd DEV-Book
+   ```sh
+   cd dev-book/server
+   npm ci
+   npm start
+   ```
+
+3. In a second terminal, start the client.
+
+   ```sh
+   cd dev-book/client
+   npm ci
+   npm run dev
+   ```
+
+Open [the local app](http://localhost:5173). The client uses port 3030 for the API by default. To use a different API, set `VITE_API_URL` for the client.
+
+To try moderation, register a second account and give that account the `admin` role **in your development database only**. For example, connect `mongosh` to the database in your local server configuration and run:
+
+```js
+db.users.updateOne({ email: "moderator@example.com" }, { $set: { role: "admin" } })
 ```
 
-### 2. Backend Setup
+Sign out and sign back in as the moderator so the client picks up the new role.
 
-Open a terminal and navigate to the server directory:
+## Engineering decisions
 
-```bash
-cd dev-book/server
-npm install
-```
+- The API checks ownership and administrator permissions. Public book responses use an explicit field list that excludes the submitter’s email.
+- A new or edited submission returns to the review queue. Editing without a new file keeps the current cover. When a database write fails after uploading a replacement, the API attempts to clean up the unused file.
+- The interface supports light and dark themes, touch-friendly navigation and reduced-motion preferences.
 
-Create a `.env` file using `.env.example` as a template
-and configure the required environment variables.
+## Checks
 
-```env
-PORT=3030
-JWT_SECRET=your_secret_key
-MONGO_DB_CONNECTION_STRING=your_mongodb_connection_string
-GCS_BUCKET=your_bucket_name
-GOOGLE_APPLICATION_CREDENTIALS=./gcs-key.json
-```
+Run `npm run lint` and `npm run build` in `dev-book/client`, and `npm test` in `dev-book/server`. The API tests exercise the real HTTP routes and authorization middleware with test implementations of MongoDB and Google Cloud Storage. GitHub Actions runs the same checks on pull requests and pushes to `main`.
 
-Ensure that MongoDB is accessible and configure Google
-Cloud Storage credentials for image storage.
+## Contributors
 
-Start the development server:
+Lilyana Klecharova started DEV-Book and worked on the React interface, account flows and moderation workflow. Anton Almishev contributed Google Cloud Storage cover uploads in [PR #5](https://github.com/lyklecharova/DEV-Book/pull/5).
 
-```bash
-npm run csr
-```
-
-Backend URL: http://localhost:3030
-
-### 3. Frontend Setup
-
-Open a second terminal from the repository root:
-
-```bash
-cd dev-book/client
-npm install
-npm run dev
-```
-
-Frontend URL: http://localhost:5173
-
-Ensure that the frontend API configuration points to
-the local backend when running the project locally.
-
-## 🚧 Project Status
-
-DEV-Book is under active development. New features,
-UI improvements, responsive design enhancements and
-code improvements are being implemented.
-
-## 👩‍💻 Author
-
-**Lilyana Klecharova**
-
-- [GitHub](https://github.com/lyklecharova)
-
-## 📄 License
-
-This project is licensed under the MIT License.
-
-       
+[MIT License](LICENSE)
