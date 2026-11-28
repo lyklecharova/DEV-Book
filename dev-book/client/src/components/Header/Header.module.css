@@ -1,7 +1,9 @@
 .header {
     display: flex;
     flex-direction: column;
-    position: relative;
+    position: sticky;
+    top: 0;
+    z-index: 10;
 }
 
 .nav-bar {
@@ -14,8 +16,6 @@
     /* background-color: var(--background-color); */
     background-color: var(--header-color);
     border-bottom: 1px solid var(--border-color);
-    z-index: 1;
-    backdrop-filter: blur(30px);
 }
 
 .ul-list {
@@ -132,7 +132,15 @@
 
     .ul-list.menu-open {
         display: flex;
-        padding-top: 12px;
+        justify-content: flex-start;
+        max-height: 50vh;
+        max-height: 50dvh;
+        overflow-y: auto;
+        padding: 12px 4px 6px;
+    }
+
+    .ul-list.menu-open > li {
+        flex-shrink: 0;
     }
 
     .li-element>a {

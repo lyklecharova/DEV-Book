@@ -34,6 +34,10 @@ ol[role='list'] {
 }
 
 /* Set core root defaults */
+html {
+  scroll-padding-top: var(--sticky-header-height, 0px);
+}
+
 html:focus-within {
   scroll-behavior: smooth;
 }

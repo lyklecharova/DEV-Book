@@ -1,4 +1,4 @@
-import { useContext, useState } from 'react';
+import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -11,6 +11,30 @@ import { ThemeToggle } from '../ThemeButton/ThemeButton';
 export const Header = () => {
     const { isLog, role, email } = useContext(AuthContext);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const headerRef = useRef(null);
+    const menuToggleRef = useRef(null);
+
+    useLayoutEffect(() => {
+        const header = headerRef.current;
+        const rootStyle = document.documentElement.style;
+        const updateOffset = () => {
+            rootStyle.setProperty('--sticky-header-height', `${Math.ceil(header.getBoundingClientRect().height) + 8}px`);
+        };
+
+        updateOffset();
+        const observer = new ResizeObserver(updateOffset);
+        observer.observe(header);
+        return () => {
+            observer.disconnect();
+            rootStyle.removeProperty('--sticky-header-height');
+        };
+    }, []);
+
+    const handleMenuKeyDown = (event) => {
+        if (event.key !== 'Escape' || !isMenuOpen || !menuToggleRef.current?.offsetWidth) return;
+        setIsMenuOpen(false);
+        menuToggleRef.current.focus();
+    };
 
     const colorLink = (name, link) => {
         return (
@@ -27,7 +51,7 @@ export const Header = () => {
     };
 
     return (
-        <header className={style['header']}>
+        <header ref={headerRef} className={style['header']} onKeyDown={handleMenuKeyDown}>
             <nav className={style['nav-bar']}>
                 <Link to="/" onClick={() => setIsMenuOpen(false)}>
                     Dev-Book
@@ -36,6 +60,7 @@ export const Header = () => {
                     </div>
                 </Link>
                 <button
+                    ref={menuToggleRef}
                     type="button"
                     className={style['menu-toggle']}
                     onClick={() => setIsMenuOpen(!isMenuOpen)}
