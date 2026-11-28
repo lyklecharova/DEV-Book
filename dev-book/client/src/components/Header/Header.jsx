@@ -66,6 +66,9 @@ export const Header = () => {
                             <li className={style['li-element']}>
                                 {colorLink('Add Book', '/create-books')}
                             </li>
+                            <li className={style['li-element']}>
+                                {colorLink('My Submissions', '/my-submissions')}
+                            </li>
                             {role === 'admin' && (
                                 <li className={style['li-element']}>
                                     {colorLink('Admin', '/admin')}

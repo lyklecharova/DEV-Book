@@ -1,4 +1,5 @@
 const User = require('../models/User');
+const { logFailure } = require('../services/logger');
 
 async function isAdmin(req, res, next) {
     if (!req.userId) {
@@ -17,8 +18,8 @@ async function isAdmin(req, res, next) {
         }
 
         next();
-    } catch (error) {
-        console.error('Admin authorization failed:', error);
+    } catch {
+        logFailure('admin_authorization_failed', req);
 
         return res.status(500).json({
             error: 'Authorization failed',

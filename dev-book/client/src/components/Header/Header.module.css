@@ -1,5 +1,3 @@
-@import url('../../../public/css/themes');
-
 .header {
     display: flex;
     flex-direction: column;
@@ -15,6 +13,7 @@
     /* background-color: #2db583; */
     /* background-color: var(--background-color); */
     background-color: var(--header-color);
+    border-bottom: 1px solid var(--border-color);
     z-index: 1;
     backdrop-filter: blur(30px);
 }
@@ -23,7 +22,7 @@
     display: flex;
     flex-direction: row;
     align-items: center;
-    gap: clamp(12px, 2vw, 30px);
+    gap: clamp(12px, 1.4vw, 24px);
     margin: 7px 0px 7px 0px;
 }
 
@@ -32,7 +31,7 @@
     /* color: white; */
     color: var(--text-color);
     text-transform: uppercase;
-    font-size: 20px;
+    font-size: clamp(14px, 1.35vw, 18px);
     letter-spacing: 1.5px;
     cursor: pointer;
 }
@@ -49,7 +48,7 @@
     font-size: 1.5em;
 }
 
-a {
+.nav-bar a {
     text-decoration: none;
     /* color: inherit; */
     color: var(--text-color);
@@ -61,15 +60,15 @@ a {
 .user-email {
     display: block;
     color: var(--text-color);
-    background-color: rgba(255, 255, 255, 0.08);
+    background-color: var(--surface-color);
     padding: 8px 12px;
     border-radius: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.3);
+    border: 1px solid var(--border-color);
     font-size: 16px;
     font-weight: 600;
     letter-spacing: 0.3px;
     white-space: nowrap;
-    max-width: min(22vw, 250px);
+    max-width: min(16vw, 250px);
     overflow: hidden;
     text-overflow: ellipsis;
 }
@@ -79,7 +78,7 @@ a {
 }
 
 /* Responsive header for Android and iOS devices */
-@media (max-width: 900px) {
+@media (max-width: 1200px) {
     .menu-toggle {
         display: flex;
         align-items: center;
@@ -154,8 +153,6 @@ a {
     }
 
     .user-email {
-        background-color: rgba(0, 0, 0, 0.18);
-        border: 1px solid rgba(255, 255, 255, 0.35);
         letter-spacing: 0.3px;
         font-size: 12px;
         letter-spacing: 0;

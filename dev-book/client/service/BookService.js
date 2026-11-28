@@ -1,155 +1,66 @@
+import { readSession } from './session';
+
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3030';
 
-function authHeader() {
-    return {
-        'X-Authorization': JSON.parse(localStorage.getItem('UserInfo'))
-            ?.token,
-    };
-}
-function handleUnauthorized(response) {
-    if (response.status === 401) {
-        window.dispatchEvent(new Event('auth:unauthorized'));
+async function requestBook(path, { authenticated = false, ...options } = {}) {
+    const token = authenticated ? readSession()?.token : undefined;
+    if (token) options.headers = { 'X-Authorization': token };
+    const response = await fetch(`${API_URL}/book${path}`, options);
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+        if (authenticated && !options.signal?.aborted && response.status === 401 && token === readSession()?.token) {
+            window.dispatchEvent(new Event('auth:unauthorized'));
+        }
+        throw new Error(data?.error || `Book request failed (${response.status}).`);
     }
+    return data;
 }
 
-export async function addBook(book) {
-    const URL = `${API_URL}/book/add`;
+function bookForm({ title, url, additionalInfo, image }) {
     const form = new FormData();
-    form.append('title', book.title);
-    form.append('url', book.url);
-    form.append('additionalInfo', book.additionalInfo);
-    form.append('image', book.image);
-
-    const response = await fetch(URL, {
-        method: 'POST',
-        headers: authHeader(),
-        body: form,
-    });
-    if (!response.ok) {
-        handleUnauthorized(response);
-        throw new Error(`Failed to create book. Status: ${response.status}`);
-    }
+    form.set('title', title);
+    form.set('url', url);
+    form.set('additionalInfo', additionalInfo);
+    if (image) form.set('image', image);
+    return form;
 }
 
-export async function getAllBooks() {
-    const URL = `${API_URL}/book`;
-    const response = await fetch(URL);
-    if (!response.ok) {
-        throw new Error(`Failed to load books. Status: ${response.status}`);
-    }
-
-    const data = await response.json();
-    return data;
+export function addBook(book) {
+    return requestBook('/add', { authenticated: true, method: 'POST', body: bookForm(book) });
 }
 
-export async function getOneBook(id) {
-    const URL = `${API_URL}/book/${id}`;
-    const response = await fetch(URL);
-    if (!response.ok) {
-        throw new Error(`Failed to load book. Status: ${response.status}`);
-    }
-    const data = await response.json();
-    return data;
+export function getAllBooks(signal) {
+    return requestBook('', { signal });
 }
 
-export async function editBook(bookId, fields) {
-    const URL = `${API_URL}/book/${bookId}`;
-    const form = new FormData();
-    form.append('title', fields.title);
-    form.append('url', fields.url);
-    form.append('additionalInfo', fields.additionalInfo);
-    if (fields.image) {
-        form.append('image', fields.image);
-    }
-
-    const response = await fetch(URL, {
-        method: 'PUT',
-        headers: authHeader(),
-        body: form,
-    });
-    if (!response.ok) {
-        handleUnauthorized(response);
-        throw new Error(`Failed to update book. Status: ${response.status}`);
-    }
-
-    const data = await response.json();
-    return data;
+export function getOneBook(id, signal) {
+    return requestBook(`/${id}`, { signal });
 }
 
-export async function deleteBook(id) {
-    const URL = `${API_URL}/book/${id}`;
-
-    const response = await fetch(URL, {
-        method: 'DELETE',
-        headers: authHeader(),
-    });
-    if (!response.ok) {
-        handleUnauthorized(response);
-        throw new Error(`Failed to delete book. Status: ${response.status}`);
-    }
-
-    const data = await response.json();
-    console.log(data);
-    return data;
+export function getMyBooks(signal) {
+    return requestBook('/mine', { authenticated: true, signal });
 }
 
-// Admin - Get pending books
-export async function getPendingBooks() {
-    const URL = `${API_URL}/book/admin/pending`;
-
-    const response = await fetch(URL, {
-        headers: {
-            'X-Authorization': JSON.parse(localStorage.getItem('UserInfo'))
-                ?.token,
-        },
-    });
-
-    if (!response.ok) {
-        handleUnauthorized(response);
-        throw new Error(
-            `Failed to load pending books. Status: ${response.status}`,
-        );
-    }
-
-    return await response.json();
+export function getMyBook(id, signal) {
+    return requestBook(`/mine/${id}`, { authenticated: true, signal });
 }
 
-// Admin - Approve book
-export async function approveBook(id) {
-    const URL = `${API_URL}/book/admin/${id}/approve`;
-
-    const response = await fetch(URL, {
-        method: 'PATCH',
-        headers: {
-            'X-Authorization': JSON.parse(localStorage.getItem('UserInfo'))
-                ?.token,
-        },
-    });
-
-    if (!response.ok) {
-        handleUnauthorized(response);
-        throw new Error(`Failed to approve book. Status: ${response.status}`);
-    }
-
-    return await response.json();
+export function editBook(id, book) {
+    return requestBook(`/${id}`, { authenticated: true, method: 'PUT', body: bookForm(book) });
 }
 
-// Admin - Reject book
-export async function rejectBook(id) {
-    const URL = `${API_URL}/book/admin/${id}/reject`;
+export function deleteBook(id) {
+    return requestBook(`/${id}`, { authenticated: true, method: 'DELETE' });
+}
 
-    const response = await fetch(URL, {
-        method: 'PATCH',
-        headers: {
-            'X-Authorization': JSON.parse(localStorage.getItem('UserInfo'))
-                ?.token,
-        },
-    });
+export function getPendingBooks(signal) {
+    return requestBook('/admin/pending', { authenticated: true, signal });
+}
 
-    if (!response.ok) {
-        handleUnauthorized(response);
-        throw new Error(`Failed to reject book. Status: ${response.status}`);
-    }
+export function approveBook(id) {
+    return requestBook(`/admin/${id}/approve`, { authenticated: true, method: 'PATCH' });
+}
 
-    return await response.json();
+export function rejectBook(id) {
+    return requestBook(`/admin/${id}/reject`, { authenticated: true, method: 'PATCH' });
 }

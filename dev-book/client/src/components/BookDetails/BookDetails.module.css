@@ -1,130 +1,120 @@
-@import url('../../../public/css/themes');
-
-.details-container {
-  display: flex;
-  justify-content: space-evenly;
-  align-items: center;
-  gap: clamp(20px, 4vw, 64px);
+.page {
+  width: min(100%, 1120px);
+  margin-inline: auto;
   padding: clamp(16px, 4vw, 48px);
-  width: 100%;
-  /* background-color: #eeeff3; */
-  background-color: var(--background-color);
-  min-height: 100vh;
 }
 
-.details-content {
-  display: flex;
+.back {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  flex: 1;
-  min-width: 0;
-  flex-direction: column;
-  gap: 16px;
+  min-height: 44px;
+  margin-bottom: 12px;
+  color: var(--accent-color);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: start;
+  gap: clamp(20px, 4vw, 48px);
+  padding: clamp(16px, 4vw, 40px);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  background: var(--surface-color);
+  box-shadow: var(--surface-shadow);
+}
+
+.cover {
+  display: grid;
+  place-items: center;
+  padding: clamp(12px, 2vw, 20px);
+  border-radius: 12px;
+  background: var(--background-color);
 }
 
 .details-image {
-  width: min(100%, 350px);
-  max-height: 550px;
+  display: block;
+  max-width: 100%;
+  max-height: 360px;
   object-fit: contain;
 }
 
-.details-info {
-  margin-bottom: 20px;
-  width: 100%;
-  overflow-wrap: anywhere;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-}
-
-.details-title {
-  font-size: 1.5rem;
-  margin-bottom: 8px;
-}
-
-.details-url {
-  /* color: #007bff; */
-  color: var(--text-color);
-  font-size: 1rem;
-}
-
-.details-container .details-description p {
-  margin: 0;
-  padding: 0;
-  line-height: 25px;
-  font-size: 1.1em;
-}
-
-.details-description {
-  flex: 1;
+.content {
+  display: grid;
+  gap: 16px;
   min-width: 0;
-  padding: 20px;
-  /* color: #333; */
-  color: var(--text-color);
-  font-size: 15px;
   overflow-wrap: anywhere;
-  background-color: var(--accent-surface-color);
-  columns: 200px 2;
-  column-gap: 30px;
 }
 
-.desc-info {
-  column-span: all;
-  display: block;
+.content h1 {
+  font-size: clamp(1.6rem, 4vw, 2.5rem);
+  line-height: 1.15;
 }
 
+.description {
+  max-width: 68ch;
+  color: var(--secondary-text-color);
+  line-height: 1.7;
+  white-space: pre-line;
+}
 
-/* Responsive design */
-@media (max-width: 768px) {
-  .details-container {
-    flex-direction: column;
-    justify-content: flex-start;
-    align-items: center;
-    width: 100%;
-    min-height: 100vh;
-    padding: 20px 15px;
-    box-sizing: border-box;
-    gap: 20px;
-  }
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
 
-  .details-content {
-    flex-direction: column;
-    width: 100%;
-    margin: 0;
-    padding: 0;
-    gap: 15px;
+.primary,
+.secondary,
+.danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.primary {
+  background: var(--action-color);
+  color: var(--action-text-color);
+}
+
+.primary:hover {
+  background: var(--action-hover-color);
+}
+
+.secondary {
+  border-color: var(--accent-color);
+  background: var(--accent-surface-color);
+  color: var(--accent-color);
+}
+
+.danger {
+  border-color: var(--danger-color);
+  background: var(--danger-surface-color);
+  color: var(--danger-color);
+  cursor: pointer;
+}
+
+.error {
+  color: var(--danger-color);
+}
+
+@media (max-width: 680px) {
+  .details {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .details-image {
-    width: 200px;
-    height: 280px;
-    max-width: 100%;
-    object-fit: contain;
-  }
-
-  .details-info {
-    width: 100%;
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .details-title {
-    font-size: 1.3rem;
-  }
-
-  .details-url {
-    font-size: 0.9rem;
-    overflow-wrap: anywhere;
-  }
-
-  .details-description {
-    flex: initial;
-    width: 100%;
-    margin: 0;
-    padding: 15px;
-    box-sizing: border-box;
-    columns: 1;
-    letter-spacing: normal;
+    max-height: 260px;
   }
 }

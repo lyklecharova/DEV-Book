@@ -18,6 +18,9 @@ export async function register(user) {
     }
 
     if (!response.ok) {
+        if (response.status === 429 || response.status === 503) {
+            throw new Error('Registration is temporarily unavailable. Please try again later.');
+        }
         if (response.status === 409) {
             throw new Error('Email already registered');
         }
@@ -51,6 +54,9 @@ export async function login(user) {
     }
 
     if (!response.ok) {
+        if (response.status === 429 || response.status === 503) {
+            throw new Error('Login is temporarily unavailable. Please try again later.');
+        }
         if (response.status === 401) {
             throw new Error('Invalid email or password');
         }

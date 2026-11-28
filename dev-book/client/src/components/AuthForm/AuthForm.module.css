@@ -1,0 +1,109 @@
+.page {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    padding: clamp(16px, 5vw, 48px);
+    background: linear-gradient(var(--photo-overlay), var(--photo-overlay)), url("/img/vladimir-mokry-G-4wX5tZNuE-unsplash.jpg") center / cover no-repeat;
+    background-color: var(--background-color);
+}
+
+.form {
+    display: grid;
+    gap: 16px;
+    width: min(100%, 440px);
+    padding: clamp(16px, 5vw, 32px);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    background: var(--surface-color);
+    box-shadow: var(--surface-shadow);
+}
+
+.form h1 {
+    margin-bottom: 2px;
+    font-size: clamp(1.55rem, 5vw, 2rem);
+}
+
+.field {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+}
+
+.field label {
+    text-align: start;
+    font-weight: 600;
+}
+
+.field input {
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    padding: 8px 12px;
+    border: 1px solid var(--control-border-color);
+    border-radius: 8px;
+    background: var(--background-color);
+    color: var(--text-color);
+    font-size: 1rem;
+}
+
+.password {
+    display: flex;
+    align-items: center;
+    position: relative;
+}
+
+.password input {
+    padding-inline-end: 50px;
+}
+
+.password button {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    inset-inline-end: 2px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--accent-color);
+    cursor: pointer;
+}
+
+.password button:hover {
+    background: var(--accent-surface-color);
+}
+
+.form-button {
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 16px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--action-color);
+    color: var(--action-text-color);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.form-button:hover:enabled {
+    background: var(--action-hover-color);
+}
+
+.account-link {
+    text-align: center;
+    color: var(--secondary-text-color);
+}
+
+.account-link a {
+    color: var(--accent-color);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.error {
+    color: var(--danger-color);
+    overflow-wrap: anywhere;
+}
