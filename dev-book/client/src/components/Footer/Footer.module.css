@@ -1,26 +1,24 @@
-@import url('../../../public/css/themes');
-
 footer>p {
     /* color: white; */
-    color: var(--text-color);
-    font-size: 20px;
-    letter-spacing: 1.5px;
+    color: var(--secondary-text-color);
+    font-size: 0.875rem;
+    letter-spacing: 0.02em;
     /* background-color: #2db583; */
     background-color: var(--footer-color);
+    border-top: 1px solid var(--border-color);
 
     display: flex;
     flex-direction: row;
     justify-content: center;
     align-items: center;
-    padding: 5px;
+    padding: 10px 16px;
+    text-align: center;
 }
 
 /* Responsive footer for Android and iOS devices */
 @media (max-width: 600px) {
     footer>p {
         font-size: 12px;
-        letter-spacing: 0.3px;
-        text-align: center;
         padding: 10px 8px;
     }
 }

@@ -1,35 +1,39 @@
-const express = require('express');
+require('dotenv').config({ quiet: true });
+
 const mongoose = require('mongoose');
-const cors = require('cors');
-const routes = require('./router/router');
-const verifyToken = require('./middleware/authMidleware');
-const { PORT, MONGO_DB_CONNECTION_STRING } = require('./constants/constants');
 const dns = require('node:dns');
-const app = express();
-if (process.env.NODE_ENV !== 'production') {
-    dns.setServers(['8.8.8.8', '1.1.1.1']);
-}
+const { validateEnvironment } = require('./constants/constants');
+const { createApp } = require('./app');
+const { mongoCounter } = require('./middleware/rateLimit');
+const { logStartupFailure } = require('./services/logger');
 
-app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: false }));
-app.use(verifyToken);
-app.use(routes);
-
+let stage = 'environment';
 async function main() {
-    try {
-        await mongoose.connect(MONGO_DB_CONNECTION_STRING);
-        console.log('DB connected');
-        console.log('Database name:', mongoose.connection.name);
-        console.log('MongoDB host:', mongoose.connection.host);
-
-        app.listen(PORT, () => {
-            console.log('Server running on', PORT);
-        });
-    } catch (error) {
-        console.error('Failed to connect to MongoDB:', error.message);
-        process.exit(1);
+    const config = validateEnvironment(process.env);
+    stage = 'mongodb_connect';
+    if (!config.production && config.mongoUri.startsWith('mongodb+srv://')) {
+        // Preserve the existing local Atlas resolver. Production uses its platform DNS.
+        dns.setServers(['8.8.8.8', '1.1.1.1']);
     }
+    await mongoose.connect(config.mongoUri, { serverSelectionTimeoutMS: 5000 });
+    stage = 'rate_limit_index';
+    const db = mongoose.connection.db;
+    const counters = db.collection('rate_limits');
+    await counters.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+    const app = createApp({
+        config,
+        consume: mongoCounter(counters),
+        isReady: () => db.command({ ping: 1 }, { timeoutMS: 1200 }),
+    });
+    stage = 'listen';
+    await new Promise((resolve, reject) => {
+        const server = app.listen(config.port, '0.0.0.0', resolve);
+        server.once('error', reject);
+    });
+    console.info(JSON.stringify({ event: 'api_listening', port: config.port }));
 }
 
-main();
+main().catch((error) => {
+    logStartupFailure(stage, error);
+    process.exit(1);
+});

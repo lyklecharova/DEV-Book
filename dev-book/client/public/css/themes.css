@@ -1,30 +1,65 @@
 :root {
     color-scheme: light;
-    --background-color: #f3f8fc;
-    --surface-color: #ffffff;
-    --text-color: #172b40;
-    --header-color: #e3f0f7;
-    --footer-color: #dcefe9;
-    --border-color: #8ba8ba;
-    --accent-color: #116957;
-    --accent-surface-color: #e2f3ed;
-    --danger-color: #a72842;
+    --background-color: #F8FAFC;
+    --surface-color: #FFFFFF;
+    --header-color: #FFFFFF;
+    --footer-color: var(--header-color);
+    --text-color: #1E293B;
+    --secondary-text-color: #475569;
+    --accent-color: #0F766E;
+    --accent-hover-color: #115E59;
+    --border-color: #E2E8F0;
+    --control-border-color: #64748B;
+    --accent-surface-color: #F0FDFA;
+    --action-color: var(--accent-color);
+    --action-hover-color: var(--accent-hover-color);
+    --action-text-color: #FFFFFF;
+    --success-color: #15803D;
+    --success-surface-color: #F0FDF4;
+    --warning-color: #B45309;
+    --warning-surface-color: #FFF7ED;
+    --danger-color: #DC2626;
+    --danger-surface-color: #FFFAFA;
+    --photo-overlay: rgb(248 250 252 / 32%);
+    --surface-shadow: 0 4px 18px rgb(15 23 42 / 8%);
 }
 
-[data-theme='Dark'] {
+:root[data-theme='Dark'] {
     color-scheme: dark;
-    --background-color: #101c2d;
-    --surface-color: #1b2d44;
-    --text-color: #edf5ff;
-    --header-color: #192d45;
-    --footer-color: #183438;
-    --border-color: #627f9c;
-    --accent-color: #75ddbb;
-    --accent-surface-color: #1c3d43;
-    --danger-color: #ffa4b4;
+    --background-color: #0F172A;
+    --surface-color: #1E293B;
+    --header-color: #111827;
+    --text-color: #F1F5F9;
+    --secondary-text-color: #94A3B8;
+    --accent-color: #2DD4BF;
+    --accent-hover-color: #5EEAD4;
+    --border-color: #334155;
+    --control-border-color: #71839B;
+    --accent-surface-color: #15363C;
+    --action-text-color: #0F172A;
+    --success-color: #4ADE80;
+    --success-surface-color: #193A32;
+    --warning-color: #FBBF24;
+    --warning-surface-color: #3C3120;
+    --danger-color: #F87171;
+    --danger-surface-color: #42262F;
+    --photo-overlay: rgb(15 23 42 / 58%);
+    --surface-shadow: 0 4px 18px rgb(0 0 0 / 22%);
 }
 
 body {
     background-color: var(--background-color);
     color: var(--text-color);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+:focus-visible {
+    outline: 2px solid var(--accent-color);
+    outline-offset: 3px;
+}
+
+input::placeholder,
+textarea::placeholder {
+    color: var(--secondary-text-color);
+    opacity: 1;
 }

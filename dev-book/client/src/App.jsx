@@ -2,6 +2,7 @@ import { Routes, Route } from 'react-router-dom';
 import { useState, useCallback, useEffect } from 'react';
 
 import { AuthContext } from './contexts/authContext';
+import { clearSession, readSession } from '../service/session';
 import AuthGuard from './components/guards/AuthGuard';
 import AdminGuard from './components/guards/AdminGuard';
 import { AdminDashboard } from './components/Admin/AdminDashboard';
@@ -11,6 +12,7 @@ import { Header } from './components/Header/Header';
 import { Catalog } from './components/Catalog/Catalog';
 import { CreateBook } from './components/Create/CreateBook';
 import { EditBook } from './components/EditBook/EditBook';
+import { MySubmissions } from './components/MySubmissions/MySubmissions';
 import { BookDetails } from './components/BookDetails/BookDetails';
 
 import { Footer } from './components/Footer/Footer';
@@ -22,8 +24,7 @@ import { Logout } from './components/Logout/Logout';
 
 function App() {
     const [auth, setAuth] = useState(() => {
-        // retrieves the value stored in the browser's local storage under the "UserInfo" key.
-        let token = JSON.parse(localStorage.getItem('UserInfo'));
+        const token = readSession();
         if (token) {
             const locStToken = token.token;
             const locStrEmail = token.email;
@@ -45,9 +46,9 @@ function App() {
     const isAuthenticated = useCallback((info) => {
         setAuth(info);
     }, []);
-        useEffect(() => {
+    useEffect(() => {
         const handleUnauthorized = () => {
-            localStorage.removeItem('UserInfo');
+            clearSession();
             setAuth(null);
         };
 
@@ -76,6 +77,7 @@ function App() {
                     <Route path="/books/:bookId" element={<BookDetails />} />
                     <Route path="/login" element={<Login />} />
                     <Route path="/register" element={<Register />} />
+                    <Route path="/logout" element={<Logout />} />
                     <Route element={<AdminGuard />}>
                         <Route path="/admin" element={<AdminDashboard />} />
                     </Route>
@@ -84,11 +86,11 @@ function App() {
 
                     <Route element={<AuthGuard />}>
                         <Route path="/create-books" element={<CreateBook />} />
+                        <Route path="/my-submissions" element={<MySubmissions />} />
                         <Route
                             path="/books/:bookId/edit"
                             element={<EditBook />}
                         />
-                        <Route path="/logout" element={<Logout />} />
                     </Route>
                 </Routes>
             </main>

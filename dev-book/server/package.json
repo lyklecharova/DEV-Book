@@ -1,7 +1,8 @@
 {
   "scripts": {
     "start": "node server.js",
-    "csr": "nodemon server.js"
+    "csr": "nodemon server.js",
+    "test": "node --test"
   },
   "dependencies": {
     "@google-cloud/storage": "^9.0.0",
@@ -12,7 +13,8 @@
     "jsonwebtoken": "^9.0.2",
     "mongodb": "^6.3.0",
     "mongoose": "^8.1.1",
-    "multer": "^2.5.0"
+    "multer": "^2.5.0",
+    "sharp": "0.35.5"
   },
   "devDependencies": {
     "nodemon": "^3.0.3"

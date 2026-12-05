@@ -1,82 +1,91 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import * as BookService from '../../../service/BookService';
+import { getBookCover, recoverBookCover } from '../../utils/bookCovers';
+import { isHttpsResourceUrl } from '../../utils/resourceUrl';
+import { BookActions } from '../BookActions/BookActions';
 import style from './BookDetails.module.css';
 
 export const BookDetails = () => {
     const [book, setBook] = useState(null);
     const [loading, setLoading] = useState(true);
     const { bookId } = useParams();
+    const navigate = useNavigate();
+    const [deleteError, setDeleteError] = useState('');
 
     useEffect(() => {
-        let ignore = false;
+        const controller = new AbortController();
 
         setLoading(true);
         setBook(null);
-        BookService.getOneBook(bookId)
+        setDeleteError('');
+        BookService.getOneBook(bookId, controller.signal)
             .then((result) => {
-                if (!ignore) {
+                if (!controller.signal.aborted) {
                     setBook(result);
                 }
             })
-            .catch((error) => {
-                if (!ignore) {
-                    console.error('Error loading book:', error);
+            .catch(() => {
+                if (!controller.signal.aborted) {
                     setBook(null);
                 }
             })
             .finally(() => {
-                if (!ignore) {
+                if (!controller.signal.aborted) {
                     setLoading(false);
                 }
             });
-        return () => {
-            ignore = true;
-        };
+        return () => controller.abort();
     }, [bookId]);
 
-    if (loading) {
-        return <p>Loading book...</p>;
-    }
+    const cover = getBookCover(book?.image);
 
-    if (!book) {
-        return <p>Book not found or could not be loaded.</p>;
-    }
     return (
-        <>
-            {book && (
-                <div className={style['details-container']}>
-                    <div className={style['details-content']}>
+        <section className={style.page}>
+            <Link className={style.back} to="/catalog">Back to catalog</Link>
+            {loading && <p role="status">Loading book...</p>}
+            {!loading && !book && <p role="alert">Book not found or could not be loaded.</p>}
+            {!loading && book && (
+                <article className={style.details}>
+                    <div className={style.cover}>
                         <img
                             className={style['details-image']}
-                            src={book.image || '/book-covers/no-cover.svg'}
+                            src={cover.src}
+                            width={cover.width}
+                            height={cover.height}
+                            style={cover.width ? { '--cover-ratio': cover.width / cover.height } : undefined}
+                            {...{ fetchpriority: 'high' }}
                             alt={book.title || 'Book cover'}
-                            onError={(event) => {
-                                event.currentTarget.onerror = null;
-                                event.currentTarget.src =
-                                    '/book-covers/no-cover.svg';
-                            }}
+                            onError={(event) => recoverBookCover(event, book.image)}
                         />
-                        <div className={style['details-info']}>
-                            <h2 className={style['details-title']}>
-                                {book.title}
-                            </h2>
-                            <Link
-                                to={book.url}
-                                className={style['details-url']}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                            >
-                                <p>{book.url}</p>
-                            </Link>
+                    </div>
+                    <div className={style.content}>
+                        <h1>{book.title}</h1>
+                        <p className={style.description}>{book.additionalInfo}</p>
+                        <div className={style.actions}>
+                            {isHttpsResourceUrl(book.url) && (
+                                <a
+                                    href={book.url}
+                                    className={style.primary}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                >
+                                    Visit resource
+                                </a>
+                            )}
+                            <BookActions
+                                bookId={book._id}
+                                ownerId={book.ownerId}
+                                onDeleted={() => navigate('/catalog', { replace: true })}
+                                onError={(error) => setDeleteError(error.message)}
+                                classes={{ group: style.actions, edit: style.secondary, remove: style.danger }}
+                            />
                         </div>
+                        {deleteError && <p className={style.error} role="alert">{deleteError}</p>}
                     </div>
-                    <div className={style['details-description']}>
-                        <p>{book.additionalInfo}</p>
-                    </div>
-                </div>
+                </article>
             )}
-        </>
+        </section>
     );
 };

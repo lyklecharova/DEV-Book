@@ -1,4 +1,5 @@
 const { Storage } = require('@google-cloud/storage');
+const { logFailure } = require('./logger');
 
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -54,8 +55,8 @@ async function deleteBookImage(imageUrl) {
 
     try {
         await getBucket().file(filename).delete({ ignoreNotFound: true });
-    } catch (error) {
-        console.error('Failed to delete image from bucket:', error.message);
+    } catch {
+        logFailure('cover_cleanup_failed');
     }
 }
 
