@@ -9,6 +9,29 @@ permissions:
   contents: read
 
 jobs:
+  dependency-audit:
+    name: Dependency audit (${{ matrix.package }}, ${{ matrix.scope }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [client, server]
+        scope: [all, production]
+    defaults:
+      run:
+        working-directory: dev-book/${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Audit all dependencies
+        if: matrix.scope == 'all'
+        run: npm audit --package-lock-only --include=dev --audit-level=high
+      - name: Audit production dependencies
+        if: matrix.scope == 'production'
+        run: npm audit --package-lock-only --omit=dev --audit-level=high
+
   check:
     runs-on: ubuntu-latest
     steps:
