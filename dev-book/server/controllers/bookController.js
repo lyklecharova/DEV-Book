@@ -12,20 +12,30 @@ const { logFailure } = require('../services/logger');
 
 const publicBookFields = 'title image url additionalInfo ownerId';
 
+function isHttpsResourceUrl(value) {
+    if (typeof value !== 'string') return false;
+    const input = value.trim();
+    if (!/^https:\/\/[^/\\\s]/i.test(input)) return false;
+    try {
+        const url = new URL(input);
+        return url.protocol === 'https:' && Boolean(url.hostname) && !url.username && !url.password;
+    } catch {
+        return false;
+    }
+}
+
 function bookFieldError({ title, url, additionalInfo } = {}, partial = false) {
     if ((!partial || title !== undefined) && (typeof title !== 'string' || !title.trim())) {
         return 'Book title is required';
     }
-    if ((!partial || url !== undefined) && (
-        typeof url !== 'string' || !/^https?:\/\//i.test(url.trim()) || !URL.canParse(url.trim())
-    )) {
-        return 'Enter a valid HTTP or HTTPS resource URL';
+    if (typeof url === 'string' && url.trim().length > 2048) return 'Resource URL must be at most 2048 characters';
+    if ((!partial || url !== undefined) && !isHttpsResourceUrl(url)) {
+        return 'Enter a valid HTTPS resource URL without a username or password';
     }
     if ((!partial || additionalInfo !== undefined) && (typeof additionalInfo !== 'string' || !additionalInfo.trim())) {
         return 'A description is required';
     }
     if (title?.trim().length > 300) return 'Title must be at most 300 characters';
-    if (url?.trim().length > 2048) return 'Resource URL must be at most 2048 characters';
     if (additionalInfo?.trim().length > 12000) return 'Description must be at most 12000 characters';
 }
 

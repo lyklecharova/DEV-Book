@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import * as BookService from '../../../service/BookService';
-import { URL_PATTERN } from '../../constants/constants';
 import { getBookCover, recoverBookCover } from '../../utils/bookCovers';
+import { isHttpsResourceUrl } from '../../utils/resourceUrl';
 import { BookActions } from '../BookActions/BookActions';
 import style from './BookDetails.module.css';
 
@@ -64,7 +64,7 @@ export const BookDetails = () => {
                         <h1>{book.title}</h1>
                         <p className={style.description}>{book.additionalInfo}</p>
                         <div className={style.actions}>
-                            {URL_PATTERN.test(book.url) && (
+                            {isHttpsResourceUrl(book.url) && (
                                 <a
                                     href={book.url}
                                     className={style.primary}

@@ -16,6 +16,13 @@ const admin = '000000000000000000000002';
 const visitor = '000000000000000000000003';
 const bookId = '000000000000000000000010';
 const resourceUrl = 'https://example.com/engineering';
+const maxLengthUrl = 'https://example.com/'.padEnd(2048, 'a');
+const invalidResourceUrls = [
+    'http://example.com', 'javascript:void(0)', 'data:text/plain,hello',
+    'file:///book', '/relative', '//example.com/path', 'not-a-url',
+    'https:example.com', 'https:///example.com', 'https://', 'https://[invalid',
+    'https://reader@example.com', 'https://:secret@example.com', maxLengthUrl + 'a',
+];
 
 test('book submission, ownership and moderation over HTTP', async (t) => {
     const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#0f766e' } }).png().toBuffer();
@@ -37,7 +44,7 @@ test('book submission, ownership and moderation over HTTP', async (t) => {
         email: `${id}@example.com`,
         role: id === admin ? 'admin' : 'user',
     }));
-    t.mock.method(Book, 'create', async (record) => {
+    const createBook = t.mock.method(Book, 'create', async (record) => {
         if (failWrite) throw new Error('Database write failed');
         book = { _id: bookId, ...record };
         return book;
@@ -52,7 +59,7 @@ test('book submission, ownership and moderation over HTTP', async (t) => {
     t.mock.method(Book, 'findById', async (id) => (
         book?._id === id ? { ...book } : null
     ));
-    t.mock.method(Book, 'findOneAndUpdate', async (filter, update) => {
+    const updateBook = t.mock.method(Book, 'findOneAndUpdate', async (filter, update) => {
         if (!matches(filter)) return null;
         if (failWrite) throw new Error('Database write failed');
         Object.assign(book, update.$set);
@@ -101,11 +108,14 @@ test('book submission, ownership and moderation over HTTP', async (t) => {
     }
 
     await t.test('validates a submission before uploading the image', async () => {
-        const response = await request('/add', {
-            user: author, method: 'POST', body: submission({ url: 'not-a-url' }),
-        });
-        assert.equal(response.status, 400);
+        for (const url of invalidResourceUrls) {
+            const response = await request('/add', {
+                user: author, method: 'POST', body: submission({ url }),
+            });
+            assert.equal(response.status, 400, url);
+        }
         assert.equal(uploads, 0);
+        assert.equal(createBook.mock.callCount(), 0);
     });
 
     await t.test('creates a private pending book and permits its owner to view it', async () => {
@@ -159,14 +169,40 @@ test('book submission, ownership and moderation over HTTP', async (t) => {
 
     await t.test('returns edits for review, preserves an existing cover and supports rejection', async () => {
         const response = await request(`/${bookId}`, {
-            user: author, method: 'PUT', body: submission({ cover: false }),
+            user: author, method: 'PUT', body: submission({ cover: false, url: maxLengthUrl }),
         });
         assert.equal(response.status, 200);
         assert.equal(response.data.status, 'pending');
         assert.equal(response.data.image, coverUrl(1));
+        assert.equal(response.data.url, maxLengthUrl);
         assert.deepEqual((await request('')).data, []);
         assert.equal((await request(`/admin/${bookId}/reject`, { user: admin, method: 'PATCH' })).status, 200);
         assert.equal((await request('/mine', { user: author })).data[0].status, 'rejected');
+    });
+
+    await t.test('rejects invalid edit URLs before writes and permits partial legacy edits', async () => {
+        book.url = 'http://example.com/legacy';
+        const original = { ...book };
+        const uploadCount = uploads;
+        const writeCount = updateBook.mock.callCount();
+        for (const url of invalidResourceUrls) {
+            const response = await request(`/${bookId}`, {
+                user: author, method: 'PUT', body: submission({ url }),
+            });
+            assert.equal(response.status, 400, url);
+        }
+        assert.equal(uploads, uploadCount);
+        assert.equal(updateBook.mock.callCount(), writeCount);
+        assert.deepEqual(book, original);
+
+        const partialEdit = new FormData();
+        partialEdit.set('title', 'Updated title');
+        const response = await request(`/${bookId}`, {
+            user: author, method: 'PUT', body: partialEdit,
+        });
+        assert.equal(response.status, 200);
+        assert.equal(response.data.title, 'Updated title');
+        assert.equal(response.data.url, original.url);
     });
 
     await t.test('replaces a cover on resubmission and removes it when the book is deleted', async () => {

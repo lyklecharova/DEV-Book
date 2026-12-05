@@ -2,19 +2,12 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { addBook, editBook } from '../../../service/BookService';
+import { isHttpsResourceUrl } from '../../utils/resourceUrl';
 import style from './CreateBook.module.css';
 
 const allowedCoverTypes = ['image/jpeg', 'image/png', 'image/webp'];
 const coverHint = 'JPEG, PNG or WebP, up to 2 MiB, 4096 px per side and 8 megapixels.';
 const fieldLimits = { title: 300, url: 2048, additionalInfo: 12000 };
-
-function validResourceUrl(value) {
-    try {
-        return /^https?:\/\//i.test(value) && Boolean(new URL(value).hostname);
-    } catch {
-        return false;
-    }
-}
 
 export function BookForm({ book }) {
     const navigate = useNavigate();
@@ -34,12 +27,12 @@ export function BookForm({ book }) {
         if (!title || !additionalInfo) {
             return setError('Enter a title and a description.');
         }
-        if (!validResourceUrl(url)) {
-            return setError('Enter a resource URL starting with https:// or http://.');
-        }
         if (title.length > fieldLimits.title || url.length > fieldLimits.url ||
             additionalInfo.length > fieldLimits.additionalInfo) {
             return setError('Use up to 300 characters for the title, 2048 for the URL and 12000 for the description.');
+        }
+        if (!isHttpsResourceUrl(url)) {
+            return setError('Enter a valid HTTPS resource URL without a username or password.');
         }
         if (image && (!allowedCoverTypes.includes(image.type) || image.size > 2 * 1024 * 1024)) {
             return setError(`Choose a cover in one of these formats. ${coverHint}`);
@@ -71,7 +64,10 @@ export function BookForm({ book }) {
                     <input id="book-title" name="title" defaultValue={book?.title} required />
 
                     <label htmlFor="book-url">Resource URL</label>
-                    <input id="book-url" name="url" type="url" defaultValue={book?.url} placeholder="https://…" required />
+                    <input id="book-url" name="url" type="url" defaultValue={book?.url} placeholder="https://…" aria-describedby={book && !isHttpsResourceUrl(book.url) ? 'resource-url-hint' : undefined} required />
+                    {book && !isHttpsResourceUrl(book.url) && (
+                        <small id="resource-url-hint">Replace the existing address with a valid HTTPS URL before saving.</small>
+                    )}
 
                     <label htmlFor="book-description">Description</label>
                     <textarea id="book-description" name="additionalInfo" defaultValue={book?.additionalInfo} rows={5} required />

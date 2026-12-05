@@ -4,7 +4,7 @@ import {
     approveBook,
     rejectBook,
 } from '../../../service/BookService';
-import { URL_PATTERN } from '../../constants/constants';
+import { isHttpsResourceUrl } from '../../utils/resourceUrl';
 
 import styles from './AdminDashboard.module.css';
 
@@ -127,7 +127,7 @@ export function AdminDashboard() {
                             )}
 
                             <p>{book.additionalInfo}</p>
-                            {URL_PATTERN.test(book.url) && (
+                            {isHttpsResourceUrl(book.url) && (
                                 <a className={styles['resource-link']} href={book.url} target="_blank" rel="noopener noreferrer">
                                     Open submitted resource
                                 </a>
