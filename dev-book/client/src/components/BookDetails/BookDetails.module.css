@@ -36,10 +36,21 @@
 }
 
 .details-image {
+  --cover-max-height: 360px;
   display: block;
   max-width: 100%;
-  max-height: 360px;
+  max-height: var(--cover-max-height);
   object-fit: contain;
+}
+
+.details-image[width][height] {
+  width: min(100%, calc(var(--cover-max-height) * var(--cover-ratio)));
+  height: auto;
+}
+
+.details-image:not([width]) {
+  width: 100%;
+  height: var(--cover-max-height);
 }
 
 .content {
@@ -115,6 +126,6 @@
   }
 
   .details-image {
-    max-height: 260px;
+    --cover-max-height: 260px;
   }
 }

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import * as BookService from '../../../service/BookService';
 import { URL_PATTERN } from '../../constants/constants';
+import { getBookCover, recoverBookCover } from '../../utils/bookCovers';
 import { BookActions } from '../BookActions/BookActions';
 import style from './BookDetails.module.css';
 
@@ -38,6 +39,8 @@ export const BookDetails = () => {
         return () => controller.abort();
     }, [bookId]);
 
+    const cover = getBookCover(book?.image);
+
     return (
         <section className={style.page}>
             <Link className={style.back} to="/catalog">Back to catalog</Link>
@@ -48,13 +51,13 @@ export const BookDetails = () => {
                     <div className={style.cover}>
                         <img
                             className={style['details-image']}
-                            src={book.image || '/book-covers/no-cover.svg'}
+                            src={cover.src}
+                            width={cover.width}
+                            height={cover.height}
+                            style={cover.width ? { '--cover-ratio': cover.width / cover.height } : undefined}
+                            {...{ fetchpriority: 'high' }}
                             alt={book.title || 'Book cover'}
-                            onError={(event) => {
-                                if (!event.currentTarget.src.endsWith('/book-covers/no-cover.svg')) {
-                                    event.currentTarget.src = '/book-covers/no-cover.svg';
-                                }
-                            }}
+                            onError={(event) => recoverBookCover(event, book.image)}
                         />
                     </div>
                     <div className={style.content}>

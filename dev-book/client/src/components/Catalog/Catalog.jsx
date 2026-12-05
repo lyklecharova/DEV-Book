@@ -41,10 +41,11 @@ export const Catalog = () => {
 
             {!loading &&
                 !error &&
-                books.map((book) => (
+                books.map((book, index) => (
                     <CatalogItem
                         key={book._id}
                         {...book}
+                        imageLoading={index < 2 ? 'eager' : 'lazy'}
                         deleteHandler={deleteHandler}
                     />
                 ))}

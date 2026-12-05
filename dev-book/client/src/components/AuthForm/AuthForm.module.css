@@ -3,8 +3,18 @@
     display: grid;
     place-items: center;
     padding: clamp(16px, 5vw, 48px);
-    background: linear-gradient(var(--photo-overlay), var(--photo-overlay)), url("/img/vladimir-mokry-G-4wX5tZNuE-unsplash.jpg") center / cover no-repeat;
+    background-image: linear-gradient(var(--photo-overlay), var(--photo-overlay)), url("/img/optimized/auth-1920.webp");
+    background-image: linear-gradient(var(--photo-overlay), var(--photo-overlay)), image-set(url("/img/optimized/auth-1920.webp") 1x, url("/img/optimized/auth-2560.webp") 2x);
     background-color: var(--background-color);
+    background-position: center;
+    background-size: cover;
+    background-repeat: no-repeat;
+}
+
+@media (max-width: 1200px) {
+    .page {
+        background-image: linear-gradient(var(--photo-overlay), var(--photo-overlay)), image-set(url("/img/optimized/auth-1200.webp") 1x, url("/img/optimized/auth-2560.webp") 2x);
+    }
 }
 
 .form {

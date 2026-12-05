@@ -10,9 +10,20 @@
   background-color: var(--background-color);
   background-image:
     linear-gradient(var(--photo-overlay), var(--photo-overlay)),
-    url('/img/growtika-FQ3lFA4Zi58-unsplash.jpg');
+    url('/img/optimized/add-book-1920.webp');
+  background-image:
+    linear-gradient(var(--photo-overlay), var(--photo-overlay)),
+    image-set(url('/img/optimized/add-book-1920.webp') 1x, url('/img/optimized/add-book-2880.webp') 2x);
   background-size: cover;
   background-position: center;
+}
+
+@media (max-width: 1200px) {
+  .photo-background {
+    background-image:
+      linear-gradient(var(--photo-overlay), var(--photo-overlay)),
+      image-set(url('/img/optimized/add-book-1440.webp') 1x, url('/img/optimized/add-book-2880.webp') 2x);
+  }
 }
 
 .photo-background .form {
