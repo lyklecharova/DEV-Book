@@ -1,94 +1,163 @@
-@import url('../../../public/css/themes');
-
 .main {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  min-height: 100vh;
-  min-height: 100svh;
-  padding: 24px 16px;
-  isolation: isolate;
-  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 1;
+  padding: clamp(16px, 5vw, 56px);
+  background: linear-gradient(var(--background-color), var(--accent-surface-color));
 }
 
-.main:before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background-image: url("/img/growtika-FQ3lFA4Zi58-unsplash.jpg");
+.photo-background {
+  background-color: var(--background-color);
+  background-image:
+    linear-gradient(var(--photo-overlay), var(--photo-overlay)),
+    url('/img/optimized/add-book-1920.webp');
+  background-image:
+    linear-gradient(var(--photo-overlay), var(--photo-overlay)),
+    image-set(url('/img/optimized/add-book-1920.webp') 1x, url('/img/optimized/add-book-2880.webp') 2x);
   background-size: cover;
   background-position: center;
-  background-repeat: no-repeat;
-  z-index: -1;
 }
 
-.create-form {
-  max-width: 400px;
-  width: 100%;
-  padding: 20px;
-  /* background-color: #ffffff7c; */
-  background-color: var(--surface-color);
-  box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
-  border-radius: 8px;
-  backdrop-filter: blur(10px);
-  position: relative;
-  z-index: 1;
+@media (max-width: 1200px) {
+  .photo-background {
+    background-image:
+      linear-gradient(var(--photo-overlay), var(--photo-overlay)),
+      image-set(url('/img/optimized/add-book-1440.webp') 1x, url('/img/optimized/add-book-2880.webp') 2x);
+  }
 }
 
-.create-form>div {
-  margin-bottom: 20px;
+.photo-background .form {
+  box-shadow: var(--surface-shadow);
 }
 
-.create-textarea {
-  font-size: 18px;
-  margin-bottom: 8px;
-  /* color: #333; */
-  color: var(--text-color);
+@media (max-width: 600px) {
+  .photo-background {
+    background-position: 42% center;
+  }
 }
 
-.create-input {
-  width: 100%;
-  padding: 10px;
-  box-sizing: border-box;
-  border: 1px solid #ccc;
-  border-radius: 4px;
-}
-
-.file-name {
-  margin-top: 8px;
-  color: var(--text-color);
-  font-size: 14px;
+.form {
+  display: grid;
+  gap: 12px;
+  width: min(100%, 560px);
+  padding: clamp(16px, 5vw, 32px);
+  border: 1px solid var(--border-color);
+  border-radius: 18px;
+  background: var(--surface-color);
   overflow-wrap: anywhere;
 }
 
-.create-form button[type="submit"] {
-  /* background-color: #4caf50; */
-  background-color: var(--background-color);
-  /* color: #fff; */
-  color: var(--text-color);
-  padding: 10px 20px;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 16px;
-  width: 100%;
+.form h1 {
+  font-size: clamp(1.5rem, 5vw, 2rem);
 }
 
-.create-form button[type="submit"]:hover {
-  /* background-color: #45a049; */
-  background-color: var(--background-color);
+.form small,
+.form > p:not(.error) {
+  color: var(--secondary-text-color);
+}
+
+.form fieldset {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 8px 0;
+  padding: 0;
+  border: 0;
+}
+
+.form label {
+  margin-top: 6px;
+  font-weight: 600;
+}
+
+.form input,
+.form textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--control-border-color);
+  border-radius: 8px;
+  color: var(--text-color);
+  background: var(--background-color);
+  font-size: 1rem;
+}
+
+.form textarea {
+  resize: vertical;
+}
+
+.form input[type="file"] {
+  padding: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.form input::file-selector-button {
+  min-height: 36px;
+  margin-inline-end: 8px;
+  padding: 4px 10px;
+  border: 1px solid var(--accent-color);
+  border-radius: 6px;
+  background: var(--accent-surface-color);
+  color: var(--accent-color);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.form input:enabled::file-selector-button:hover {
+  background: var(--action-color);
+  color: var(--action-text-color);
+}
+
+.form input:disabled::file-selector-button {
+  cursor: not-allowed;
+}
+
+.cover {
+  width: 100px;
+  max-height: 152px;
+  object-fit: contain;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.form button,
+.form a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.form a {
+  color: var(--accent-color);
+}
+
+.form button {
+  padding: 8px 16px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--action-color);
+  color: var(--action-text-color);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.form button:hover:enabled {
+  background: var(--action-hover-color);
+}
+
+.form button:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .error {
-  /* color: #861e25; */
-  color: var(--text-color);
-  text-align: center;
-  overflow-wrap: anywhere;
-  font-size: 20px;
-  margin: 5px;
-  font-weight: bold;
+  color: var(--danger-color);
 }

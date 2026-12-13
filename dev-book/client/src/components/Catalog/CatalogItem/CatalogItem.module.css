@@ -7,12 +7,15 @@
 }
 
 .card {
+  display: flex;
+  flex-direction: column;
   width: 100%;
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--border-color);
   border-radius: 12px;
   background-color: var(--surface-color);
+  box-shadow: var(--surface-shadow);
 }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
@@ -35,14 +38,21 @@
 }
 
 .card-details {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   padding: 16px;
   overflow-wrap: anywhere;
   color: var(--text-color);
 }
 
 .items-title {
-  margin-bottom: 8px;
   font-size: 1.2rem;
+}
+
+.items-description {
+  color: var(--secondary-text-color);
 }
 
 .content-btn {
@@ -59,7 +69,6 @@
   justify-content: center;
   width: auto;
   min-height: 44px;
-  margin-top: 12px;
   padding: 6px 12px;
   border: 1px solid var(--accent-color);
   border-radius: 8px;
@@ -67,6 +76,23 @@
   color: var(--text-color);
   font-weight: 600;
   cursor: pointer;
+}
+
+.details-button {
+  align-self: flex-start;
+  margin-top: auto;
+  background: var(--action-color);
+  color: var(--action-text-color);
+  text-decoration: none;
+}
+
+.details-button:hover {
+  background: var(--action-hover-color);
+}
+
+.items-edit {
+  color: var(--accent-color);
+  text-decoration: none;
 }
 
 .delete-button {

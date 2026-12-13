@@ -1,8 +1,5 @@
 import { useContext, useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
-
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faEye, faEyeSlash } from '@fortawesome/free-solid-svg-icons';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 
 import { AuthContext } from '../../contexts/authContext';
 import {
@@ -11,15 +8,12 @@ import {
     PASSWORD_PATERN,
 } from '../../constants/constants';
 import * as userService from '../../../service/userService';
-import style from './Register.module.css';
+import { PasswordField } from '../AuthForm/PasswordField';
+import style from '../AuthForm/AuthForm.module.css';
 
 export const Register = () => {
     const { isLog } = useContext(AuthContext);
     const [error, setError] = useState(false);
-    // Separate state for password visibility
-    const [showPassword, setShowPassword] = useState(false);
-    // Separate state for confirm password visibility
-    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const navigate = useNavigate();
     const [register, setRegister] = useState({
         email: '',
@@ -37,16 +31,6 @@ export const Register = () => {
             ...prevRegister,
             [name]: value,
         }));
-    };
-
-    const togglePasswordVisibility = (type) => {
-        if (type === 'password') {
-            setShowPassword((prevShowPassword) => !prevShowPassword);
-        } else if (type === 'confirmPassword') {
-            setShowConfirmPassword(
-                (prevShowConfirmPassword) => !prevShowConfirmPassword,
-            );
-        }
     };
 
     const checkPasswordStrength = (password) => {
@@ -71,7 +55,7 @@ export const Register = () => {
         }
 
         // Email validation
-        if (!EMAIL_PATERN.test(email)) {
+        if (email.length > 254 || !EMAIL_PATERN.test(email)) {
             setError('Please enter a valid email address.');
             return;
         }
@@ -79,6 +63,10 @@ export const Register = () => {
         // Check if password and confirm password match
         if (password !== confirmPassword) {
             setError('Passwords  do not match.');
+            return;
+        }
+        if (new TextEncoder().encode(password).length > 72) {
+            setError('Password must be at most 72 UTF-8 bytes.');
             return;
         }
 
@@ -98,17 +86,16 @@ export const Register = () => {
             navigate('/login');
         } catch (error) {
             // Handle registration failure
-            console.error('Registration failed:', error);
             setError(error.message);
         }
     };
 
     return (
-        <div className={style['register-container']}>
-            <form onSubmit={onSubmitHandler} className={style['register-form']}>
-                <h1 className={style['register-heading']}>Register</h1>
-                <div className={style['form-group']}>
-                    <label htmlFor="email" className={style['form-label']}>
+        <div className={style.page}>
+            <form onSubmit={onSubmitHandler} className={style.form}>
+                <h1>Register</h1>
+                <div className={style.field}>
+                    <label htmlFor="email">
                         Email:
                     </label>
                     <input
@@ -117,69 +104,28 @@ export const Register = () => {
                         name="email"
                         value={register.email}
                         onChange={onChange}
-                        className={style['form-input']}
+                        autoComplete="email"
+                        maxLength={254}
                         placeholder="Email..."
                         required
                     />
                 </div>
 
-                <div className={style['form-group']}>
-                    <label htmlFor="password" className={style['form-label']}>
-                        Password:
-                    </label>
-                    <input
-                        type={showPassword ? 'text' : 'password'}
-                        id="password"
-                        name="password"
-                        value={register.password}
-                        onChange={onChange}
-                        className={style['form-input']}
-                        placeholder="Password..."
-                        required
-                    />
-                    <span
-                        className={style['password-toggle']}
-                        onClick={() => togglePasswordVisibility('password')}
-                    >
-                        <FontAwesomeIcon
-                            icon={showPassword ? faEye : faEyeSlash}
-                        />
-                    </span>
-                </div>
-                <div className={style['form-group']}>
-                    <label
-                        htmlFor="confirmPassword"
-                        className={style['form-label']}
-                    >
-                        Confirm Password:
-                    </label>
-                    <input
-                        type={showConfirmPassword ? 'text' : 'password'}
-                        id="confirmPassword"
-                        name="confirmPassword"
-                        value={register.confirmPassword}
-                        onChange={onChange}
-                        className={style['form-input']}
-                        placeholder="Confirm Password..."
-                        required
-                    />
-                    <span
-                        className={style['password-toggle']}
-                        onClick={() =>
-                            togglePasswordVisibility('confirmPassword')
-                        }
-                    >
-                        <FontAwesomeIcon
-                            icon={showConfirmPassword ? faEye : faEyeSlash}
-                        />
-                    </span>
-                </div>
-                {error && <p className={style['error']}>{error}</p>}
+                <PasswordField id="password" label="Password" name="password"
+                    value={register.password} onChange={onChange}
+                    placeholder="Password..." autoComplete="new-password" required />
+                <PasswordField id="confirmPassword" label="Confirm password" name="confirmPassword"
+                    value={register.confirmPassword} onChange={onChange}
+                    placeholder="Confirm password..." autoComplete="new-password" required />
+                {error && <p className={style.error} role="alert">{error}</p>}
                 <input
                     type="submit"
                     value="Register"
                     className={style['form-button']}
                 />
+                <p className={style['account-link']}>
+                    Already have an account? <Link to="/login">Sign in</Link>
+                </p>
             </form>
         </div>
     );

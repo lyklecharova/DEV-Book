@@ -1,14 +1,19 @@
-import { createContext, useState, useEffect } from 'react';
+import { createContext, useState, useLayoutEffect } from 'react';
 
 export const ThemeContext = createContext();
 
 export const ThemeProvider = ({ children }) => {
-    const initialTheme = localStorage.getItem('theme') || 'Light';
-    const [theme, setTheme] = useState(initialTheme);
+    const [theme, setTheme] = useState(() =>
+        document.documentElement.dataset.theme === 'Dark' ? 'Dark' : 'Light',
+    );
 
-    useEffect(() => {
-        localStorage.setItem('theme', theme);
-        document.documentElement.setAttribute('data-theme', theme);
+    useLayoutEffect(() => {
+        document.documentElement.dataset.theme = theme;
+        try {
+            localStorage.setItem('theme', theme);
+        } catch {
+            // The current page can still switch themes when storage is unavailable.
+        }
     }, [theme]);
 
     const toggleTheme = () => {

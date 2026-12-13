@@ -1,11 +1,9 @@
-@import url('../../../public/css/themes');
-
 .container {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 245px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
   align-content: start;
-  gap: 10px;
-  padding: 15px 15px 15px;
+  gap: clamp(16px, 2vw, 28px);
+  padding: clamp(16px, 3vw, 36px);
   min-height: 95vh;
   /* background-color: #eeeff3; */
   background-color: var(--background-color);
@@ -75,8 +73,6 @@
 @media (max-width: 600px) {
   .container {
     grid-template-columns: minmax(0, 1fr);
-    gap: 15px;
-    padding: 15px;
   }
 
   .items {

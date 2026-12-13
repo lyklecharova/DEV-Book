@@ -1,18 +1,15 @@
 import { useState, useContext } from 'react';
-import { NavLink, Navigate, useNavigate } from 'react-router-dom';
-
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faEye, faEyeSlash } from '@fortawesome/free-solid-svg-icons';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 
 import { EMAIL_PATERN } from '../../constants/constants';
 import { AuthContext } from '../../contexts/authContext';
 import * as userService from '../../../service/userService';
-import style from './Login.module.css';
+import { PasswordField } from '../AuthForm/PasswordField';
+import style from '../AuthForm/AuthForm.module.css';
 
 export const Login = () => {
     const { isLog, isAuthenticated } = useContext(AuthContext);
     const [errorMessage, setErrorMessage] = useState(null);
-    const [changePassword, setChangePassword] = useState(true);
     const navigate = useNavigate();
 
     const [login, setLogin] = useState({
@@ -33,14 +30,11 @@ export const Login = () => {
         }));
     };
 
-    const togglePasswordVisibility = () => {
-        setChangePassword(!changePassword);
-    };
     const onSubmitHandler = async (e) => {
         e.preventDefault();
 
         // Checking if the email and password fields are empty
-        if (login.email.trim() === '' || login.password.trim() === '') {
+        if (login.email === '' || login.password === '') {
             // Setting an error message if either field is empty
             setErrorMessage('Please fill in all fields.');
             return;
@@ -70,26 +64,23 @@ export const Login = () => {
                 setErrorMessage('Invalid email or password');
             }
         } catch (error) {
-            console.error('Login failed:', error);
-
             setErrorMessage(error.message);
         }
     };
 
     return (
-        <div className={style['login-container']}>
+        <div className={style.page}>
             <form
                 onSubmit={onSubmitHandler}
                 method="post"
-                className={style['login-form']}
+                className={style.form}
             >
-                <h1 className={style['login-heading']}>Login</h1>
-                <div className={style['form-group']}>
-                    <label className={style['form-label']} htmlFor="email">
+                <h1>Login</h1>
+                <div className={style.field}>
+                    <label htmlFor="email">
                         Email:
                     </label>
                     <input
-                        className={style['form-input']}
                         type="email"
                         id="email"
                         name="email"
@@ -101,32 +92,11 @@ export const Login = () => {
                     />
                 </div>
 
-                <div className={style['form-group']}>
-                    <label className={style['form-label']} htmlFor="password">
-                        Password:
-                    </label>
-                    <input
-                        className={style['form-input']}
-                        type={changePassword ? 'password' : 'text'}
-                        id="password"
-                        onChange={onChangeHandler}
-                        name="password"
-                        value={login.password}
-                        placeholder="Password..."
-                        required={true}
-                        autoComplete="password"
-                    />
-                    <span
-                        className={style['password-toggle']}
-                        onClick={togglePasswordVisibility}
-                    >
-                        <FontAwesomeIcon
-                            icon={changePassword ? faEye : faEyeSlash}
-                        />
-                    </span>
-                </div>
+                <PasswordField id="password" label="Password" name="password"
+                    value={login.password} onChange={onChangeHandler}
+                    placeholder="Password..." autoComplete="current-password" required />
                 {errorMessage && (
-                    <p className={style['error']}>{errorMessage}</p>
+                    <p className={style.error} role="alert">{errorMessage}</p>
                 )}
 
                 <input
@@ -135,13 +105,9 @@ export const Login = () => {
                     className={style['form-button']}
                 />
 
-                <div>
-                    Do not have an account?
-                    <br />
-                    <p className={style['register-link']}>
-                        <NavLink to="/register">Register now!</NavLink>
-                    </p>
-                </div>
+                <p className={style['account-link']}>
+                    Do not have an account? <Link to="/register">Register now!</Link>
+                </p>
             </form>
         </div>
     );

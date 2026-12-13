@@ -4,6 +4,8 @@ import {
     approveBook,
     rejectBook,
 } from '../../../service/BookService';
+import { isHttpsResourceUrl } from '../../utils/resourceUrl';
+import { BookCover } from '../BookCover/BookCover';
 
 import styles from './AdminDashboard.module.css';
 
@@ -12,20 +14,25 @@ export function AdminDashboard() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [processingId, setProcessingId] = useState(null);
+    const [loaded, setLoaded] = useState(false);
 
     useEffect(() => {
+        const controller = new AbortController();
         async function loadBooks() {
             try {
-                const pendingBooks = await getPendingBooks();
+                const pendingBooks = await getPendingBooks(controller.signal);
+                if (controller.signal.aborted) return;
                 setBooks(pendingBooks);
+                setLoaded(true);
             } catch (err) {
-                setError(err.message);
+                if (!controller.signal.aborted) setError(err.message);
             } finally {
-                setLoading(false);
+                if (!controller.signal.aborted) setLoading(false);
             }
         }
 
         loadBooks();
+        return () => controller.abort();
     }, []);
 
     async function handleApprove(id) {
@@ -93,11 +100,12 @@ export function AdminDashboard() {
                 </p>
             )}
 
-            {books.length === 0 ? (
+            {loaded && books.length === 0 && (
                 <p className={styles['admin-empty']}>
                     No books waiting for approval.
                 </p>
-            ) : (
+            )}
+            {books.length > 0 && (
                 <div className={styles['admin-books']}>
                     {books.map((book) => (
                         <article
@@ -111,14 +119,22 @@ export function AdminDashboard() {
                                 {book.submittedByEmail || 'Unknown'}
                             </p>
 
-                            <p>Status: {book.status}</p>
-
-                            {book.image && (
-                                <img
-                                    src={book.image}
+                            {(book.image || book.managedCover) && (
+                                <BookCover
+                                    bookId={book._id}
+                                    image={book.image}
+                                    managedCover={book.managedCover}
+                                    authenticated
                                     alt={book.title}
                                     className={styles['admin-book-image']}
                                 />
+                            )}
+
+                            <p>{book.additionalInfo}</p>
+                            {isHttpsResourceUrl(book.url) && (
+                                <a className={styles['resource-link']} href={book.url} target="_blank" rel="noopener noreferrer">
+                                    Open submitted resource
+                                </a>
                             )}
 
                             <div className={styles['admin-book-actions']}>

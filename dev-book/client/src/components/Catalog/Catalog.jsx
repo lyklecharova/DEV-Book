@@ -9,13 +9,14 @@ export const Catalog = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
     useEffect(() => {
-        BookService.getAllBooks()
-            .then((res) => setBooks(res))
-            .catch((err) => {
-                console.error('Error loading books:', err);
-                setError(true);
+        const controller = new AbortController();
+        BookService.getAllBooks(controller.signal)
+            .then((res) => { if (!controller.signal.aborted) setBooks(res); })
+            .catch(() => {
+                if (!controller.signal.aborted) setError(true);
             })
-            .finally(() => setLoading(false));
+            .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+        return () => controller.abort();
     }, []);
 
     const deleteHandler = (bookId) => {
@@ -40,10 +41,11 @@ export const Catalog = () => {
 
             {!loading &&
                 !error &&
-                books.map((book) => (
+                books.map((book, index) => (
                     <CatalogItem
                         key={book._id}
                         {...book}
+                        imageLoading={index < 2 ? 'eager' : 'lazy'}
                         deleteHandler={deleteHandler}
                     />
                 ))}
