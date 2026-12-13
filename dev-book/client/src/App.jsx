@@ -23,47 +23,43 @@ import { Register } from './components/Register/Register';
 import { Logout } from './components/Logout/Logout';
 
 function App() {
-    const [auth, setAuth] = useState(() => {
-        const token = readSession();
-        if (token) {
-            const locStToken = token.token;
-            const locStrEmail = token.email;
-            const locStrId = token.userId;
-            const locStrRole = token.role;
-            if (locStrEmail && locStToken) {
-                return {
-                    email: locStrEmail,
-                    token: locStToken,
-                    userId: locStrId,
-                    role: locStrRole ?? 'user',
-                };
-            }
-        }
-
-        return {};
-    });
+    const [{ auth, sessionVersion }, setSession] = useState(() => ({
+        auth: readSession(),
+        sessionVersion: 0,
+    }));
 
     const isAuthenticated = useCallback((info) => {
-        setAuth(info);
+        setSession((previous) => ({
+            auth: info,
+            sessionVersion: previous.sessionVersion + 1,
+        }));
     }, []);
     useEffect(() => {
         const handleUnauthorized = () => {
             clearSession();
-            setAuth(null);
+            isAuthenticated(null);
+        };
+        const syncSession = (event) => {
+            if (event.storageArea === localStorage && (event.key === 'UserInfo' || event.key === null)) {
+                isAuthenticated(readSession());
+            }
         };
 
         window.addEventListener('auth:unauthorized', handleUnauthorized);
+        window.addEventListener('storage', syncSession);
 
         return () => {
             window.removeEventListener('auth:unauthorized', handleUnauthorized);
+            window.removeEventListener('storage', syncSession);
         };
-    }, []);
+    }, [isAuthenticated]);
 
     const value = {
         email: auth?.email ?? null,
         userId: auth?.userId ?? null,
         role: auth?.role ?? 'user',
-        isLog: !!auth?.email,
+        isLog: !!(auth?.email && auth?.token),
+        sessionVersion,
         isAuthenticated,
     };
 
@@ -78,13 +74,13 @@ function App() {
                     <Route path="/login" element={<Login />} />
                     <Route path="/register" element={<Register />} />
                     <Route path="/logout" element={<Logout />} />
-                    <Route element={<AdminGuard />}>
+                    <Route element={<AdminGuard key={sessionVersion} />}>
                         <Route path="/admin" element={<AdminDashboard />} />
                     </Route>
 
                     <Route path="*" element={<ErrorPage />} />
 
-                    <Route element={<AuthGuard />}>
+                    <Route element={<AuthGuard key={sessionVersion} />}>
                         <Route path="/create-books" element={<CreateBook />} />
                         <Route path="/my-submissions" element={<MySubmissions />} />
                         <Route

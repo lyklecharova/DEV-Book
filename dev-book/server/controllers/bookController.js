@@ -1,16 +1,87 @@
 const express = require('express');
 const multer = require('multer');
+const { pipeline } = require('node:stream/promises');
 const { isValidObjectId } = require('mongoose');
 const router = express.Router();
 const { isLogUser, isAdmin } = require('../middleware/guards');
 
 const Book = require('../models/Books');
 const User = require('../models/User');
-const { uploadBookImage, deleteBookImage, ALLOWED_TYPES, MAX_BYTES } = require('../services/storage');
+const { uploadBookImage, deleteBookImage, managedCoverName, openBookCover, ALLOWED_TYPES, MAX_BYTES } = require('../services/storage');
 const { validateCover } = require('../services/coverValidation');
 const { logFailure } = require('../services/logger');
+const { createCoverReadLimit } = require('../middleware/coverReadLimit');
 
 const publicBookFields = 'title image url additionalInfo ownerId';
+const acquireCoverRead = createCoverReadLimit();
+
+async function cleanupBookCover(image, req) {
+    if (!managedCoverName(image)) return;
+    try {
+        if (!await Book.exists({ image })) await deleteBookImage(image);
+    } catch {
+        logFailure('cover_cleanup_failed', req);
+    }
+}
+
+function presentBook(book) {
+    if (!managedCoverName(book.image)) return book;
+    const data = book.toObject ? book.toObject() : book;
+    return { ...data, image: null, managedCover: true };
+}
+
+router.get('/:id/cover', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const release = acquireCoverRead(req, res);
+    if (!release) return;
+    const missing = () => res.status(404).json({ error: 'Cover not found' });
+    let stream;
+    let timeout;
+    let sourceFailed = false;
+    const disconnect = () => {
+        if (!res.writableFinished && !sourceFailed) logFailure('cover_client_disconnected', req, 499);
+        stream?.destroy();
+    };
+    res.once('close', disconnect);
+    try {
+        const book = await Book.findById(req.params.id, 'image status ownerId');
+        if (!book) return missing();
+        if (book.status !== 'approved') {
+            if (!req.userId) return missing();
+            if (String(book.ownerId) !== req.userId &&
+                (await User.findById(req.userId, 'role'))?.role !== 'admin') return missing();
+        }
+        const name = managedCoverName(book.image);
+        if (!name) return missing();
+        if (res.destroyed) return;
+        const cover = openBookCover(name);
+        stream = cover.stream;
+        stream.once('error', () => { sourceFailed = true; });
+        timeout = setTimeout(() => stream.destroy(new Error('Cover read timed out')), 15_000);
+        const chunks = stream[Symbol.asyncIterator]();
+        const first = await chunks.next();
+        if (first.done) return missing();
+        res.set('Content-Type', cover.type);
+        await pipeline((async function* () {
+            yield first.value;
+            yield* chunks;
+        })(), res);
+    } catch (error) {
+        if (res.destroyed || res.headersSent) {
+            if (sourceFailed) logFailure('cover_stream_failed', req, 503);
+            if (!res.destroyed) res.destroy();
+            return;
+        }
+        if (Number(error.code) === 404) return missing();
+        logFailure('cover_read_failed', req);
+        res.status(503).json({ error: 'Cover temporarily unavailable' });
+    } finally {
+        res.removeListener('close', disconnect);
+        clearTimeout(timeout);
+        stream?.destroy();
+        release();
+    }
+});
 
 function isHttpsResourceUrl(value) {
     if (typeof value !== 'string') return false;
@@ -69,6 +140,9 @@ function handleUpload(req, res, next) {
                 return res.status(400).json({ error: 'Unexpected book field' });
             }
             if (req.file) {
+                if (process.env.NODE_ENV === 'production' && process.env.GCS_COVER_WRITES_ENABLED !== 'true') {
+                    return res.status(503).json({ error: 'Cover uploads are temporarily disabled.' });
+                }
                 const status = await validateCover(req.file);
                 if (status === 503) {
                     res.set('Retry-After', '2');
@@ -128,9 +202,9 @@ router.post('/add', isLogUser, handleUpload, async (req, res) => {
         });
 
         image = undefined;
-        res.status(201).json(newBook);
+        res.status(201).json(presentBook(newBook));
     } catch (error) {
-        await deleteBookImage(image);
+        await cleanupBookCover(image, req);
         logFailure('book_create_failed', req);
 
         res.status(500).json({
@@ -143,7 +217,7 @@ router.post('/add', isLogUser, handleUpload, async (req, res) => {
 router.get('/', async (req, res) => {
     try {
         const approvedBooks = await Book.find({ status: 'approved' }, publicBookFields);
-        res.json(approvedBooks);
+        res.json(approvedBooks.map(presentBook));
     } catch (error) {
         logFailure('catalog_read_failed', req);
         res.status(500).json({ error: 'Failed to load books' });
@@ -156,7 +230,7 @@ router.get('/mine', isLogUser, async (req, res) => {
             { ownerId: req.userId },
             'title image status',
         ).sort({ _id: -1 });
-        res.json(books);
+        res.json(books.map(presentBook));
     } catch (error) {
         logFailure('submissions_read_failed', req);
         res.status(500).json({ error: 'Failed to load your submissions' });
@@ -170,7 +244,7 @@ router.get('/mine/:id', isLogUser, async (req, res) => {
             publicBookFields,
         );
         if (!book) return res.status(404).json({ error: 'Submission not found' });
-        res.json(book);
+        res.json(presentBook(book));
     } catch (error) {
         logFailure('submission_read_failed', req);
         res.status(500).json({ error: 'Failed to load your submission' });
@@ -184,7 +258,7 @@ router.get('/admin/pending', isAdmin, async (req, res) => {
             _id: -1,
         });
 
-        res.status(200).json(pendingBooks);
+        res.status(200).json(pendingBooks.map(presentBook));
     } catch (error) {
         logFailure('moderation_list_failed', req);
 
@@ -211,7 +285,7 @@ router.patch('/admin/:id/approve', isAdmin, async (req, res) => {
 
         res.status(200).json({
             message: 'Book approved successfully',
-            book,
+            book: presentBook(book),
         });
     } catch (error) {
         logFailure('book_approve_failed', req);
@@ -239,7 +313,7 @@ router.patch('/admin/:id/reject', isAdmin, async (req, res) => {
 
         res.status(200).json({
             message: 'Book rejected successfully',
-            book,
+            book: presentBook(book),
         });
     } catch (error) {
         logFailure('book_reject_failed', req);
@@ -255,7 +329,7 @@ router.get('/:id', async (req, res) => {
         const bookId = req.params.id;
         const oneBook = await Book.findOne({ _id: bookId, status: 'approved' }, publicBookFields);
         if (!oneBook) return res.status(404).json({ error: 'Book not found' });
-        res.json(oneBook);
+        res.json(presentBook(oneBook));
     } catch (error) {
         logFailure('book_details_failed', req);
         res.status(500).json({ error: 'Failed to load book' });
@@ -297,17 +371,17 @@ router.put('/:id', isLogUser, requireBookOwner, handleUpload, async (req, res) =
         );
 
         if (!editedBook) {
-            await deleteBookImage(image);
+            await cleanupBookCover(image, req);
             return res.status(409).json({ error: 'This submission changed. Reload and try again.' });
         }
         if (image) {
             image = undefined;
-            await deleteBookImage(bookDetails.image);
+            await cleanupBookCover(bookDetails.image, req);
         }
 
-        res.json(editedBook);
+        res.json(presentBook(editedBook));
     } catch (error) {
-        await deleteBookImage(image);
+        await cleanupBookCover(image, req);
         logFailure('book_update_failed', req);
         res.status(500).json({
             error: 'Failed to update book',
@@ -335,7 +409,7 @@ router.delete('/:id', isLogUser, async (req, res) => {
 
         const deletedBook = await Book.findOneAndDelete({ _id: bookId, ownerId: req.userId });
         if (!deletedBook) return res.status(404).json({ error: 'Book not found' });
-        await deleteBookImage(deletedBook.image);
+        await cleanupBookCover(deletedBook.image, req);
 
         res.json({
             message: 'Book deleted successfully',

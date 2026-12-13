@@ -5,6 +5,7 @@ import {
     rejectBook,
 } from '../../../service/BookService';
 import { isHttpsResourceUrl } from '../../utils/resourceUrl';
+import { BookCover } from '../BookCover/BookCover';
 
 import styles from './AdminDashboard.module.css';
 
@@ -118,9 +119,12 @@ export function AdminDashboard() {
                                 {book.submittedByEmail || 'Unknown'}
                             </p>
 
-                            {book.image && (
-                                <img
-                                    src={book.image}
+                            {(book.image || book.managedCover) && (
+                                <BookCover
+                                    bookId={book._id}
+                                    image={book.image}
+                                    managedCover={book.managedCover}
+                                    authenticated
                                     alt={book.title}
                                     className={styles['admin-book-image']}
                                 />

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
 import { getMyBooks } from '../../../service/BookService';
+import { BookCover } from '../BookCover/BookCover';
 import style from './MySubmissions.module.css';
 
 const statusLabels = {
@@ -54,13 +55,11 @@ export function MySubmissions() {
                 <ul className={style.list} role="list">
                     {result.books.map((book) => (
                         <li className={style.card} key={book._id}>
-                            <img
-                                src={book.image || '/book-covers/no-cover.svg'}
-                                onError={(event) => {
-                                    if (!event.currentTarget.src.endsWith('/book-covers/no-cover.svg')) {
-                                        event.currentTarget.src = '/book-covers/no-cover.svg';
-                                    }
-                                }}
+                            <BookCover
+                                bookId={book._id}
+                                image={book.image}
+                                managedCover={book.managedCover}
+                                authenticated
                                 alt=""
                                 loading="lazy"
                             />

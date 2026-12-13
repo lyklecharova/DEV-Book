@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { BookActions } from '../../BookActions/BookActions';
-import { getBookCover, recoverBookCover } from '../../../utils/bookCovers';
+import { BookCover } from '../../BookCover/BookCover';
 import style from './CatalogItem.module.css';
 
 export const CatalogItem = React.memo(
@@ -10,6 +10,7 @@ export const CatalogItem = React.memo(
         _id,
         title,
         image,
+        managedCover,
         imageLoading,
         additionalInfo = '',
         ownerId,
@@ -18,13 +19,14 @@ export const CatalogItem = React.memo(
         return (
             <div className={style['items']}>
                 <article className={style['card']}>
-                    <img
+                    <BookCover
                         className={style['items-image']}
-                        src={getBookCover(image).src}
+                        bookId={_id}
+                        image={image}
+                        managedCover={managedCover}
                         alt={title}
                         loading={imageLoading}
                         decoding={imageLoading === 'lazy' ? 'async' : undefined}
-                        onError={(event) => recoverBookCover(event, image)}
                     />
                     <div className={style['card-details']}>
                         <h2 className={style['items-title']}>{title}</h2>

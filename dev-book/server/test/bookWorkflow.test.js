@@ -3,8 +3,10 @@ const { test } = require('node:test');
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const sharp = require('sharp');
+const { PassThrough, Readable } = require('node:stream');
 
 process.env.JWT_SECRET = 'dev-book-test-only';
+process.env.GCS_BUCKET = 'fixture-covers';
 
 const Book = require('../models/Books');
 const User = require('../models/User');
@@ -30,7 +32,18 @@ test('book submission, ownership and moderation over HTTP', async (t) => {
     let failWrite = false;
     let uploads = 0;
     const deletedImages = [];
-    const coverUrl = (number) => `https://example.com/covers/${number}.png`;
+    let readError;
+    let injectedStream;
+    let sharedImage;
+    const readCover = t.mock.method(storage, 'openBookCover', () => ({
+        type: 'image/png',
+        stream: injectedStream ?? Readable.from((async function* () {
+            if (readError) throw readError;
+            yield png.subarray(0, 16);
+            yield png.subarray(16);
+        })()),
+    }));
+    const coverUrl = (number) => `https://storage.googleapis.com/fixture-covers/${number * 114}-abc.png`;
     const matches = (filter) => book && Object.entries(filter).every(
         ([key, value]) => book[key] === value,
     );
@@ -58,6 +71,9 @@ test('book submission, ownership and moderation over HTTP', async (t) => {
     ));
     t.mock.method(Book, 'findById', async (id) => (
         book?._id === id ? { ...book } : null
+    ));
+    t.mock.method(Book, 'exists', async ({ image }) => (
+        book?.image === image || sharedImage === image ? { _id: bookId } : null
     ));
     const updateBook = t.mock.method(Book, 'findOneAndUpdate', async (filter, update) => {
         if (!matches(filter)) return null;
@@ -91,7 +107,9 @@ test('book submission, ownership and moderation over HTTP', async (t) => {
         const response = await fetch(`http://127.0.0.1:${server.address().port}/book${path}`, {
             method, headers, body,
         });
-        return { status: response.status, data: await response.json() };
+        const type = response.headers.get('content-type');
+        const data = type?.startsWith('image/') ? Buffer.from(await response.arrayBuffer()) : await response.json();
+        return { status: response.status, data, headers: response.headers };
     }
 
     function submission({ url = resourceUrl, cover = true, bytes = png } = {}) {
@@ -135,7 +153,9 @@ test('book submission, ownership and moderation over HTTP', async (t) => {
         const approve = `/admin/${bookId}/approve`;
         assert.equal((await request(approve, { user: author, method: 'PATCH' })).status, 403);
         assert.equal((await request('/admin/pending', { user: admin })).data[0].submittedByEmail, `${author}@example.com`);
-        assert.equal((await request(approve, { user: admin, method: 'PATCH' })).status, 200);
+        const approved = await request(approve, { user: admin, method: 'PATCH' });
+        assert.equal(approved.status, 200);
+        assert.equal(approved.data.book.image, null);
         const { data: [entry] } = await request('');
         assert.equal(entry._id, bookId);
         assert.equal(entry.submittedByEmail, undefined);
@@ -154,6 +174,59 @@ test('book submission, ownership and moderation over HTTP', async (t) => {
         assert.equal(uploads, 1);
     });
 
+    await t.test('streams only managed covers within moderation access rules', async (subtest) => {
+        subtest.mock.method(console, 'error', () => {});
+        const original = { ...book };
+        const route = `/${bookId}/cover`;
+        const managed = 'https://storage.googleapis.com/fixture-covers/123-abc.png';
+        try {
+            book.image = managed;
+            const publicBook = (await request(`/${bookId}`)).data;
+            assert.equal(publicBook.managedCover, true);
+            assert.equal(publicBook.image, null);
+            const cover = await request(route);
+            assert.equal(cover.status, 200);
+            assert.equal(cover.headers.get('cache-control'), 'no-store');
+            assert.equal(cover.headers.get('content-type'), 'image/png');
+            assert.deepEqual(cover.data, png);
+            assert.equal(readCover.mock.calls.at(-1).arguments[0], '123-abc.png');
+
+            const partialEdit = new FormData();
+            partialEdit.set('title', 'Return to review');
+            assert.equal((await request(`/${bookId}`, { user: author, method: 'PUT', body: partialEdit })).status, 200);
+            assert.equal(book.status, 'pending');
+            for (const status of ['pending', 'rejected']) {
+                book.status = status;
+                const calls = readCover.mock.callCount();
+                assert.equal((await request(route)).status, 404);
+                assert.equal((await request(route, { user: visitor })).status, 404);
+                assert.equal(readCover.mock.callCount(), calls);
+                assert.equal((await request(route, { user: author })).status, 200);
+                assert.equal((await request(route, { user: admin })).status, 200);
+            }
+            book.status = 'approved';
+            const calls = readCover.mock.callCount();
+            assert.equal((await request('/invalid/cover')).status, 400);
+            for (const image of [null, 'https://example.test/cover.png', 'https://storage.googleapis.com/other/123-abc.png',
+                'https://storage.googleapis.com/fixture-covers/folder/123-abc.png']) {
+                book.image = image;
+                assert.equal((await request(route)).status, 404);
+            }
+            assert.equal(readCover.mock.callCount(), calls);
+
+            book.image = managed;
+            readError = Object.assign(new Error('fixture storage detail'), { code: 404 });
+            assert.equal((await request(route)).status, 404);
+            readError.code = 403;
+            const failure = await request(route);
+            assert.equal(failure.status, 503);
+            assert.deepEqual(failure.data, { error: 'Cover temporarily unavailable' });
+        } finally {
+            readError = undefined;
+            book = original;
+        }
+    });
+
     await t.test('cleans up an uploaded cover if a database write fails', async (subtest) => {
         subtest.mock.method(console, 'error', () => {});
         failWrite = true;
@@ -161,7 +234,8 @@ test('book submission, ownership and moderation over HTTP', async (t) => {
             assert.equal((await request('/add', { user: author, method: 'POST', body: submission() })).status, 500);
             assert.equal((await request(`/${bookId}`, { user: author, method: 'PUT', body: submission() })).status, 500);
             assert.deepEqual(deletedImages, [coverUrl(2), coverUrl(3)]);
-            assert.equal((await request(`/${bookId}`)).data.image, coverUrl(1));
+            assert.equal((await request(`/${bookId}`)).data.managedCover, true);
+            assert.equal(book.image, coverUrl(1));
         } finally {
             failWrite = false;
         }
@@ -173,10 +247,13 @@ test('book submission, ownership and moderation over HTTP', async (t) => {
         });
         assert.equal(response.status, 200);
         assert.equal(response.data.status, 'pending');
-        assert.equal(response.data.image, coverUrl(1));
+        assert.equal(response.data.managedCover, true);
+        assert.equal(book.image, coverUrl(1));
         assert.equal(response.data.url, maxLengthUrl);
         assert.deepEqual((await request('')).data, []);
-        assert.equal((await request(`/admin/${bookId}/reject`, { user: admin, method: 'PATCH' })).status, 200);
+        const rejected = await request(`/admin/${bookId}/reject`, { user: admin, method: 'PATCH' });
+        assert.equal(rejected.status, 200);
+        assert.equal(rejected.data.book.image, null);
         assert.equal((await request('/mine', { user: author })).data[0].status, 'rejected');
     });
 
@@ -211,9 +288,79 @@ test('book submission, ownership and moderation over HTTP', async (t) => {
         });
         assert.equal(response.status, 200);
         assert.equal(response.data.status, 'pending');
-        assert.equal(response.data.image, coverUrl(4));
+        assert.equal(response.data.image, null);
+        assert.equal(response.data.managedCover, true);
+        assert.equal(book.image, coverUrl(4));
+        assert.equal((await request(`/${bookId}/cover`, { user: author })).status, 200);
+        assert.equal(readCover.mock.calls.at(-1).arguments[0], '456-abc.png');
         assert.equal(deletedImages.at(-1), coverUrl(1));
         assert.equal((await request(`/${bookId}`, { user: author, method: 'DELETE' })).status, 200);
         assert.equal(deletedImages.at(-1), coverUrl(4));
+        assert.equal((await request(`/${bookId}/cover`, { user: author })).status, 404);
+    });
+
+    await t.test('preserves an object referenced by another book', async () => {
+        book = { _id: bookId, ownerId: author, image: coverUrl(4), status: 'pending' };
+        sharedImage = book.image;
+        const before = deletedImages.length;
+        try {
+            assert.equal((await request(`/${bookId}`, { user: author, method: 'DELETE' })).status, 200);
+            assert.equal(deletedImages.length, before);
+        } finally {
+            sharedImage = undefined;
+        }
+    });
+
+    await t.test('keeps production cover uploads closed until explicitly enabled', async () => {
+        const previous = process.env.NODE_ENV;
+        const previousGate = process.env.GCS_COVER_WRITES_ENABLED;
+        const before = uploads;
+        process.env.NODE_ENV = 'production';
+        delete process.env.GCS_COVER_WRITES_ENABLED;
+        try {
+            assert.equal((await request('/add', { user: author, method: 'POST', body: submission() })).status, 503);
+            assert.equal(uploads, before);
+        } finally {
+            if (previous === undefined) delete process.env.NODE_ENV;
+            else process.env.NODE_ENV = previous;
+            if (previousGate === undefined) delete process.env.GCS_COVER_WRITES_ENABLED;
+            else process.env.GCS_COVER_WRITES_ENABLED = previousGate;
+        }
+    });
+
+    await t.test('closes GCS streams after a mid-transfer failure or a client disconnect', async (subtest) => {
+        const logs = [];
+        subtest.mock.method(console, 'error', (line) => logs.push(JSON.parse(line)));
+        book = { _id: bookId, ownerId: author, status: 'approved', image: coverUrl(4) };
+        for (const upstreamFailure of [true, false]) {
+            const stream = new PassThrough();
+            injectedStream = stream;
+            const closed = new Promise((resolve) => stream.once('close', resolve));
+            const controller = new AbortController();
+            stream.write(png.subarray(0, 16));
+            try {
+                const response = await fetch(`http://127.0.0.1:${server.address().port}/book/${bookId}/cover`, {
+                    signal: controller.signal,
+                });
+                assert.equal(response.status, 200);
+                const reader = response.body.getReader();
+                assert.equal((await reader.read()).value.length, 16);
+                if (upstreamFailure) {
+                    stream.destroy(new Error('fixture upstream error'));
+                    await assert.rejects(reader.read());
+                } else {
+                    controller.abort();
+                }
+                await closed;
+                assert.equal(stream.destroyed, true);
+                await new Promise((resolve) => setImmediate(resolve));
+            } finally {
+                controller.abort();
+                stream.destroy();
+                injectedStream = undefined;
+            }
+        }
+        assert.deepEqual(logs.map(({ event }) => event), ['cover_stream_failed', 'cover_client_disconnected']);
+        assert.ok(logs.every((row) => !JSON.stringify(row).includes('fixture upstream')));
     });
 });

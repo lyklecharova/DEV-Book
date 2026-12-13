@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import * as BookService from '../../../service/BookService';
-import { getBookCover, recoverBookCover } from '../../utils/bookCovers';
+import { getBookCover } from '../../utils/bookCovers';
+import { BookCover } from '../BookCover/BookCover';
 import { isHttpsResourceUrl } from '../../utils/resourceUrl';
 import { BookActions } from '../BookActions/BookActions';
 import style from './BookDetails.module.css';
@@ -49,15 +50,16 @@ export const BookDetails = () => {
             {!loading && book && (
                 <article className={style.details}>
                     <div className={style.cover}>
-                        <img
+                        <BookCover
                             className={style['details-image']}
-                            src={cover.src}
+                            bookId={book._id}
+                            image={book.image}
+                            managedCover={book.managedCover}
                             width={cover.width}
                             height={cover.height}
                             style={cover.width ? { '--cover-ratio': cover.width / cover.height } : undefined}
                             {...{ fetchpriority: 'high' }}
                             alt={book.title || 'Book cover'}
-                            onError={(event) => recoverBookCover(event, book.image)}
                         />
                     </div>
                     <div className={style.content}>

@@ -2,6 +2,24 @@ import { readSession } from './session';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3030';
 
+export function bookCoverUrl(id) {
+    return `${API_URL}/book/${encodeURIComponent(id)}/cover`;
+}
+
+export async function fetchBookCover(id, signal) {
+    const token = readSession()?.token;
+    if (!token) throw new Error('Authentication required');
+    const response = await fetch(bookCoverUrl(id), {
+        signal,
+        redirect: 'error',
+        headers: { 'X-Authorization': token },
+    });
+    if (!response.ok) throw new Error('Cover unavailable');
+    const blob = await response.blob();
+    if (signal.aborted || token !== readSession()?.token) throw new Error('Session changed');
+    return blob;
+}
+
 async function requestBook(path, { authenticated = false, ...options } = {}) {
     const token = authenticated ? readSession()?.token : undefined;
     if (token) options.headers = { 'X-Authorization': token };

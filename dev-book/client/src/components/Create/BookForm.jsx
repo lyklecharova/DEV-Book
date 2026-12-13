@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 
 import { addBook, editBook } from '../../../service/BookService';
 import { isHttpsResourceUrl } from '../../utils/resourceUrl';
+import { BookCover } from '../BookCover/BookCover';
 import style from './CreateBook.module.css';
 
 const allowedCoverTypes = ['image/jpeg', 'image/png', 'image/webp'];
@@ -73,7 +74,16 @@ export function BookForm({ book }) {
                     <textarea id="book-description" name="additionalInfo" defaultValue={book?.additionalInfo} rows={5} required />
 
                     <label htmlFor="book-cover">{book ? 'Replace cover (optional)' : 'Cover image'}</label>
-                    {book?.image && <img className={style.cover} src={book.image} alt="Current cover" />}
+                    {(book?.image || book?.managedCover) && (
+                        <BookCover
+                            bookId={book._id}
+                            image={book.image}
+                            managedCover={book.managedCover}
+                            authenticated
+                            className={style.cover}
+                            alt="Current cover"
+                        />
+                    )}
                     <input id="book-cover" name="image" type="file" accept={allowedCoverTypes.join(',')} aria-describedby="cover-hint" required={!book} />
                     <small id="cover-hint">{coverHint}</small>
                 </fieldset>
