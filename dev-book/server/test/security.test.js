@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
+const { setTimeout: delay } = require('node:timers/promises');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcrypt');
 const sharp = require('sharp');
@@ -11,6 +12,7 @@ const { validateEnvironment } = require('../constants/constants');
 const { validateCover } = require('../services/coverValidation');
 const { logStartupFailure } = require('../services/logger');
 const User = require('../models/User');
+const Book = require('../models/Books');
 
 const id = '000000000000000000000001';
 const origin = 'https://frontend.example.com';
@@ -120,12 +122,113 @@ test('Mongo counter uses atomic increment and handles concurrent first insert', 
             calls++;
             assert.deepEqual(filter, { _id: 'test-key' });
             assert.equal(update.$inc.count, 1);
+            assert.equal(options.maxTimeMS, 750);
+            assert.equal(options.returnDocument, 'after');
             if (calls === 1) throw Object.assign(Error(), { code: 11000 });
             assert.equal(options.upsert, false);
             return { count: 2 };
         },
     });
     assert.equal(await store('test-key', new Date(0)), 2);
+});
+
+test('Mongoose casts book ownership and serializes managed cover references', () => {
+    const query = Book.findOne({ _id: id, ownerId: id }, 'image status ownerId');
+    const filter = query.cast(Book);
+    assert.equal(filter._id.toHexString(), id);
+    assert.equal(filter.ownerId.toHexString(), id);
+    assert.deepEqual(query.projection(), { image: 1, status: 1, ownerId: 1 });
+    const image = 'https://storage.googleapis.com/fixture-covers/123-abc.png';
+    const book = Book.hydrate({ _id: id, ownerId: id, image, status: 'pending' });
+    assert.equal(book.toObject().image, image);
+    assert.equal(book.toObject().ownerId.toHexString(), id);
+    assert.deepEqual(Book.exists({ image }).getFilter(), { image });
+});
+
+test('bounds outstanding counter operations and releases capacity without retrying ambiguous writes', async () => {
+    let active = 0;
+    let calls = 0;
+    let release;
+    const blocked = new Promise((resolve) => { release = resolve; });
+    const counter = mongoCounter({
+        async findOneAndUpdate() {
+            calls++;
+            active++;
+            try {
+                await blocked;
+                throw new Error('Synthetic socket timeout');
+            } finally {
+                active--;
+            }
+        },
+    });
+    const requests = Promise.allSettled(Array.from({ length: 16 }, () => counter('fixture', new Date())));
+    assert.equal(active, 16);
+    try {
+        await assert.rejects(counter('fixture', new Date()), /busy/);
+        assert.equal(calls, 16);
+    } finally {
+        release();
+        await requests;
+    }
+    assert.equal(active, 0);
+    assert.equal(calls, 16);
+    await assert.rejects(counter('fixture', new Date()), /socket timeout/);
+    assert.equal(calls, 17);
+});
+
+test('returns 503 after a slow mock database operation settles or is aborted', async (t) => {
+    t.mock.method(console, 'error', () => {});
+    let activeProbe = 0;
+    let activeCounter = 0;
+    let counterCalls = 0;
+    let probeStarted;
+    const started = new Promise((resolve) => { probeStarted = resolve; });
+    const app = createApp({
+        config,
+        consume: mongoCounter({
+            async findOneAndUpdate() {
+                counterCalls++;
+                activeCounter++;
+                try {
+                    await delay(80);
+                    throw new Error('Synthetic database timeout');
+                } finally {
+                    activeCounter--;
+                }
+            },
+        }),
+        async isReady(signal) {
+            activeProbe++;
+            probeStarted();
+            try {
+                await delay(10_000, undefined, { signal });
+            } finally {
+                activeProbe--;
+            }
+        },
+    });
+    const server = await new Promise((resolve) => {
+        const instance = app.listen(0, '127.0.0.1', () => resolve(instance));
+    });
+    t.after(() => new Promise((resolve) => server.close(resolve)));
+    const request = (path, options) => fetch(`http://127.0.0.1:${server.address().port}${path}`, options);
+    const start = performance.now();
+    const readiness = request('/ready');
+    await started;
+    assert.equal((await request('/ready')).status, 503);
+    assert.equal(activeProbe, 1);
+    const counterStart = performance.now();
+    assert.equal((await request('/user/login', { method: 'POST' })).status, 503);
+    const counterMs = performance.now() - counterStart;
+    assert.equal(activeCounter, 0);
+    assert.equal(counterCalls, 1);
+    assert.equal((await readiness).status, 503);
+    const readinessMs = performance.now() - start;
+    assert.equal(activeProbe, 0);
+    assert.ok(counterMs >= 60 && counterMs < 2500);
+    assert.ok(readinessMs >= 1100 && readinessMs < 4000);
+    t.diagnostic(`Mock HTTP 503: rate limiter ${Math.round(counterMs)} ms, readiness ${Math.round(readinessMs)} ms`);
 });
 
 test('full decode accepts only intact JPEG, PNG or WebP within the limits', async () => {

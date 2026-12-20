@@ -14,14 +14,21 @@ const policies = {
 };
 
 function mongoCounter(collection) {
+    let active = 0;
     return async (key, expiresAt) => {
+        if (active >= 16) throw new Error('Rate limit store busy');
+        active++;
         const update = { $inc: { count: 1 }, $setOnInsert: { expiresAt } };
-        const options = { returnDocument: 'after', upsert: true, timeoutMS: 1500 };
+        const options = { returnDocument: 'after', upsert: true, maxTimeMS: 750 };
         try {
-            return (await collection.findOneAndUpdate({ _id: key }, update, options)).count;
-        } catch (error) {
-            if (error.code !== 11000) throw error;
-            return (await collection.findOneAndUpdate({ _id: key }, update, { ...options, upsert: false })).count;
+            try {
+                return (await collection.findOneAndUpdate({ _id: key }, update, options)).count;
+            } catch (error) {
+                if (error.code !== 11000) throw error;
+                return (await collection.findOneAndUpdate({ _id: key }, update, { ...options, upsert: false })).count;
+            }
+        } finally {
+            active--;
         }
     };
 }

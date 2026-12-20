@@ -3,6 +3,7 @@ const { test } = require('node:test');
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const sharp = require('sharp');
+const { mongo } = require('mongoose');
 const { PassThrough, Readable } = require('node:stream');
 
 process.env.JWT_SECRET = 'dev-book-test-only';
@@ -93,6 +94,7 @@ test('book submission, ownership and moderation over HTTP', async (t) => {
     });
 
     const app = express();
+    app.locals.CatalogBook = Book;
     app.use(verifyToken);
     app.use('/book', require('../controllers/bookController'));
     const server = await new Promise((resolve) => {
@@ -100,12 +102,12 @@ test('book submission, ownership and moderation over HTTP', async (t) => {
     });
     t.after(() => new Promise((resolve) => server.close(resolve)));
 
-    async function request(path, { user, method, body } = {}) {
+    async function request(path, { user, method, body, signal } = {}) {
         const headers = user ? {
             'X-Authorization': jwt.sign({ userId: user }, process.env.JWT_SECRET, { expiresIn: '1h' }),
         } : {};
         const response = await fetch(`http://127.0.0.1:${server.address().port}/book${path}`, {
-            method, headers, body,
+            method, headers, body, signal,
         });
         const type = response.headers.get('content-type');
         const data = type?.startsWith('image/') ? Buffer.from(await response.arrayBuffer()) : await response.json();
@@ -124,6 +126,64 @@ test('book submission, ownership and moderation over HTTP', async (t) => {
         );
         return fields;
     }
+
+    await t.test('catalog maps only database availability failures to 503', async (subtest) => {
+        const logs = [];
+        subtest.mock.method(console, 'error', (line) => logs.push(JSON.parse(line)));
+        let failure;
+        subtest.mock.method(Book, 'find', async () => { throw failure; });
+        for (const [error, status] of [
+            [new mongo.MongoNetworkError('fixture'), 503],
+            [Object.defineProperty(new mongo.MongoDriverError('fixture'), 'name', { value: 'MongoWaitQueueTimeoutError' }), 503],
+            [Object.assign(new Error('fixture'), { name: 'MongoWaitQueueTimeoutError' }), 500],
+            [new mongo.MongoServerSelectionError('fixture', {}), 503],
+            [new mongo.MongoServerError({ code: 50, errmsg: 'fixture' }), 503],
+            [new mongo.MongoServerError({ code: 10107, errmsg: 'fixture' }), 503],
+            [new mongo.MongoServerError({ code: 13, errmsg: 'fixture' }), 500],
+            [Object.assign(new TypeError('fixture'), { code: 50 }), 500],
+        ]) {
+            failure = error;
+            const response = await request('');
+            assert.equal(response.status, status);
+            assert.deepEqual(response.data, { error: 'Failed to load books' });
+            assert.deepEqual(logs.pop(), { event: 'catalog_read_failed', status });
+        }
+    });
+
+    await t.test('catalog waits for a failed getMore and cleanup, never returning the first batch alone', async (subtest) => {
+        subtest.mock.method(console, 'error', () => {});
+        const batches = [[{ _id: bookId, title: 'First' }], [{ _id: author, title: 'Second' }]];
+        let fail = true;
+        let closed = 0;
+        const getMore = subtest.mock.fn(async () => {
+            if (fail) throw new mongo.MongoNetworkTimeoutError('fixture');
+            return batches[1];
+        });
+        const find = subtest.mock.fn(async (filter, fields, options) => {
+            assert.deepEqual(filter, { status: 'approved' });
+            assert.equal(fields, 'title image url additionalInfo ownerId');
+            assert.equal(options.maxTimeMS, 1500);
+            try {
+                return batches[0].concat(await getMore());
+            } finally {
+                await new Promise((resolve) => setImmediate(resolve));
+                closed++;
+            }
+        });
+        app.locals.CatalogBook = { find };
+        subtest.after(() => { app.locals.CatalogBook = Book; });
+        const response = await request('', { signal: AbortSignal.timeout(5000) });
+        assert.equal(response.status, 503);
+        assert.deepEqual(response.data, { error: 'Failed to load books' });
+        assert.equal(closed, 1);
+        assert.equal(find.mock.callCount(), 1);
+        fail = false;
+        const recovered = await request('');
+        assert.equal(recovered.status, 200);
+        assert.deepEqual(recovered.data, batches.flat());
+        assert.equal(getMore.mock.callCount(), 2);
+        assert.equal(closed, 2);
+    });
 
     await t.test('validates a submission before uploading the image', async () => {
         for (const url of invalidResourceUrls) {
@@ -172,6 +232,19 @@ test('book submission, ownership and moderation over HTTP', async (t) => {
         assert.equal((await request(route, { user: author, method: 'PUT', body: excessiveFields })).status, 400);
         assert.equal((await request(route, { user: author, method: 'PUT', body: submission({ bytes: Buffer.alloc(2 * 1024 * 1024 + 1) }) })).status, 413);
         assert.equal(uploads, 1);
+    });
+
+    await t.test('cover read failure logs the same 503 returned over HTTP', async (subtest) => {
+        const logs = [];
+        subtest.mock.method(console, 'error', (line) => logs.push(JSON.parse(line)));
+        readError = new Error('fixture storage detail');
+        try {
+            const response = await request(`/${bookId}/cover`);
+            assert.equal(response.status, 503);
+            assert.deepEqual(logs, [{ event: 'cover_read_failed', status: response.status }]);
+        } finally {
+            readError = undefined;
+        }
     });
 
     await t.test('streams only managed covers within moderation access rules', async (subtest) => {

@@ -6,8 +6,9 @@ const { isLogUser } = require('./middleware/guards');
 const { requestId, logFailure } = require('./services/logger');
 const { createRateLimit } = require('./middleware/rateLimit');
 
-function createApp({ config, consume, isReady }) {
+function createApp({ config, consume, isReady, CatalogBook }) {
     const app = express();
+    app.locals.CatalogBook = CatalogBook;
     const limit = createRateLimit(consume, config.secret);
     app.disable('x-powered-by');
     if (config.trustedProxies.length) app.set('trust proxy', config.trustedProxies);
@@ -33,18 +34,17 @@ function createApp({ config, consume, isReady }) {
         exposedHeaders: ['Retry-After', 'X-Request-Id'],
     }));
     app.get('/health', (_req, res) => res.json({ status: 'ok' }));
+    let readinessInFlight = false;
     app.get('/ready', async (_req, res) => {
-        let timer;
+        if (readinessInFlight) return res.status(503).json({ status: 'not ready' });
+        readinessInFlight = true;
         try {
-            await Promise.race([
-                isReady(),
-                new Promise((_, reject) => { timer = setTimeout(reject, 1500); }),
-            ]);
+            await isReady(AbortSignal.timeout(1200));
             res.json({ status: 'ready' });
         } catch {
             res.status(503).json({ status: 'not ready' });
         } finally {
-            clearTimeout(timer);
+            readinessInFlight = false;
         }
     });
 

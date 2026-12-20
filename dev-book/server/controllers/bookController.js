@@ -1,7 +1,7 @@
 const express = require('express');
 const multer = require('multer');
 const { pipeline } = require('node:stream/promises');
-const { isValidObjectId } = require('mongoose');
+const { isValidObjectId, mongo } = require('mongoose');
 const router = express.Router();
 const { isLogUser, isAdmin } = require('../middleware/guards');
 
@@ -73,7 +73,7 @@ router.get('/:id/cover', async (req, res) => {
             return;
         }
         if (Number(error.code) === 404) return missing();
-        logFailure('cover_read_failed', req);
+        logFailure('cover_read_failed', req, 503);
         res.status(503).json({ error: 'Cover temporarily unavailable' });
     } finally {
         res.removeListener('close', disconnect);
@@ -213,14 +213,36 @@ router.post('/add', isLogUser, handleUpload, async (req, res) => {
     }
 });
 
+// MongoDB execution limits, network failures, shutdown and replica-set transitions.
+const unavailableReadCodes = new Set([
+    50, 262, // MaxTimeMSExpired, ExceededTimeLimit
+    6, 7, 89, 9001, // host, network and socket errors
+    91, 11600, // shutdown
+    134, 189, 10107, 11602, 13435, 13436, // primary / read concern unavailable
+]);
+
+function catalogUnavailable(error) {
+    return error instanceof mongo.MongoNetworkError ||
+        error instanceof mongo.MongoServerSelectionError ||
+        error instanceof mongo.MongoOperationTimeoutError ||
+        error instanceof mongo.MongoServerClosedError ||
+        // Driver 7.9.1 does not export the wait queue error constructor.
+        (error instanceof mongo.MongoDriverError && error.name === 'MongoWaitQueueTimeoutError') ||
+        (error instanceof mongo.MongoServerError && unavailableReadCodes.has(error.code));
+}
+
 // Public catalog - show only approved books
 router.get('/', async (req, res) => {
     try {
-        const approvedBooks = await Book.find({ status: 'approved' }, publicBookFields);
+        // Await all batches and driver cleanup. A cursor abort can race an in-flight getMore.
+        const approvedBooks = await req.app.locals.CatalogBook.find({ status: 'approved' }, publicBookFields, {
+            maxTimeMS: 1500,
+        });
         res.json(approvedBooks.map(presentBook));
     } catch (error) {
-        logFailure('catalog_read_failed', req);
-        res.status(500).json({ error: 'Failed to load books' });
+        const status = catalogUnavailable(error) ? 503 : 500;
+        logFailure('catalog_read_failed', req, status);
+        return res.status(status).json({ error: 'Failed to load books' });
     }
 });
 
@@ -274,7 +296,7 @@ router.patch('/admin/:id/approve', isAdmin, async (req, res) => {
         const book = await Book.findOneAndUpdate(
             { _id: req.params.id, status: 'pending' },
             { $set: { status: 'approved' } },
-            { new: true, runValidators: true },
+            { returnDocument: 'after', runValidators: true },
         );
 
         if (!book) {
@@ -302,7 +324,7 @@ router.patch('/admin/:id/reject', isAdmin, async (req, res) => {
         const book = await Book.findOneAndUpdate(
             { _id: req.params.id, status: 'pending' },
             { $set: { status: 'rejected' } },
-            { new: true, runValidators: true },
+            { returnDocument: 'after', runValidators: true },
         );
 
         if (!book) {
@@ -365,7 +387,7 @@ router.put('/:id', isLogUser, requireBookOwner, handleUpload, async (req, res) =
             filter,
             { $set: updateInfo },
             {
-                new: true,
+                returnDocument: 'after',
                 runValidators: true,
             },
         );
