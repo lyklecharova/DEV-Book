@@ -67,8 +67,9 @@ Sign out and sign back in as the moderator so the client picks up the new role.
 
 Run `npm run lint` and `npm run build` in `dev-book/client`, and `npm test` in `dev-book/server`. The API tests exercise the real HTTP routes and authorization middleware with test implementations of MongoDB and Google Cloud Storage. GitHub Actions runs the same checks on pull requests and pushes to `main`.
 
-## Contributors
+## Author & Contributors
 
-Lilyana Klecharova started DEV-Book and worked on the React interface, account flows and moderation workflow. Anton Almishev contributed Google Cloud Storage cover uploads in [PR #5](https://github.com/lyklecharova/DEV-Book/pull/5).
+- **[Lilyana Klecharova](https://github.com/lyklecharova)** — Creator, lead developer and maintainer of DEV-Book.
+- **[Anton Almishev](https://github.com/Almishev)** — Contributed the initial Google Cloud Storage cover-upload integration in [PR #5](https://github.com/lyklecharova/DEV-Book/pull/5).
 
 [MIT License](LICENSE)
