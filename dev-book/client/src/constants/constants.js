@@ -13,4 +13,3 @@ export const EMAIL_PATERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
                                 // At least one special character, (?=.*?[#?!@$%^&*-])
                                 // Minimum eight in length .{8,} (with the anchors)
 export const PASSWORD_PATERN = /^(?=.*?[A-Z])(?=.*?[a-z])(?=.*?[0-9])(?=.*?[#?!@$%^&*-]).{8,}$/;
-export const URL_PATTERN =/^https?:\/\//i;

@@ -1,11 +1,9 @@
-@import url('../../../public/css/themes');
-
 .home-page {
-    background-image: url("/img/kobu-agency-ipARHaxETRk-unsplash.jpg");
-    background-size: cover;
-    background-position: center;
-    background-repeat: no-repeat;
-    min-height: 140vh;
+    position: relative;
+    isolation: isolate;
+    background-color: var(--background-color);
+    min-height: calc(100svh - 84px);
+    padding: 24px 16px;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -15,33 +13,62 @@
     color: var(--text-color);
 }
 
+.home-photo,
+.home-page::before {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.home-photo {
+    z-index: -2;
+    object-fit: cover;
+    object-position: center;
+}
+
+.home-page::before {
+    content: '';
+    z-index: -1;
+    background-color: var(--photo-overlay);
+}
+
 .home-title {
-    color: #ffffff;
-    background-color: rgba(0, 0, 0, 0.7);
+    color: var(--text-color);
+    background-color: var(--surface-color);
     padding: 15px 30px;
     border-radius: 8px;
-    text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.5);
+    box-shadow: var(--surface-shadow);
 }
 
 .books-link {
     font-size: 22px;
     padding: 10px 35px;
-    background-color: rgb(10, 145, 82);
-    /* background-color: var(--background-color); */
-    /* color: #d9dfeb; */
-    color: var(--text-color);
+    background-color: var(--action-color);
+    color: var(--action-text-color);
+    border-radius: 10px;
     letter-spacing: 1.5px;
     margin-top: 20px;
     text-decoration: none;
+}
+
+.books-link:visited {
+    color: var(--action-text-color);
+}
+
+.books-link:hover {
+    background-color: var(--action-hover-color);
 }
 
 /* Responsive background for Android and iOS devices */
 @media (max-width: 600px) {
     .home-page {
         min-height: 100svh;
-        background-size: cover;
-        /* Keep the books visible on Android and iOS screens */
-        background-position: 35% center;
+    }
+
+    .home-photo {
+        object-position: 35% center;
     }
 
     .home-title {
