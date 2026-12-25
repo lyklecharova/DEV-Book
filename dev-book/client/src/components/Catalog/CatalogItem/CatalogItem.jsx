@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookActions } from '../../BookActions/BookActions';
 import { BookCover } from '../../BookCover/BookCover';
@@ -16,6 +16,8 @@ export const CatalogItem = React.memo(
         ownerId,
         deleteHandler,
     }) => {
+        const [deleteFailed, setDeleteFailed] = useState(false);
+
         return (
             <div className={style['items']}>
                 <article className={style['card']}>
@@ -42,13 +44,19 @@ export const CatalogItem = React.memo(
                                 {additionalInfo}
                             </p>
                         )}
+                        {deleteFailed && (
+                            <p role="alert" className={style.error}>
+                                Could not delete “{title}”. Refresh the catalog to check its status.
+                            </p>
+                        )}
                         <BookActions
                             bookId={_id}
                             ownerId={ownerId}
                             onDeleted={deleteHandler}
+                            onError={() => setDeleteFailed(true)}
                             classes={{ group: style['content-btn'], edit: style['items-edit'], remove: style['delete-button'] }}
                         />
-                        <Link className={style['details-button']} to={`/books/${_id}`}>
+                        <Link className={style['details-button']} to={`/books/${_id}`} aria-label={`View details: ${title}`}>
                             View details
                         </Link>
                     </div>

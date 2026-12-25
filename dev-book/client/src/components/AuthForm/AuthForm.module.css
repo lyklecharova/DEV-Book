@@ -56,6 +56,27 @@
     font-size: 1rem;
 }
 
+.passwordGroup {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+    margin-bottom: -8px;
+}
+
+.passwordGroup small {
+    line-height: 1.35;
+    min-height: 2lh;
+}
+
+.passwordHint {
+    color: var(--secondary-text-color);
+    visibility: hidden;
+}
+
+.passwordGroup:has(input:focus) .passwordHint {
+    visibility: visible;
+}
+
 .password {
     display: flex;
     align-items: center;

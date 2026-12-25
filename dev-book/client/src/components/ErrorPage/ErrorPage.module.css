@@ -1,8 +1,26 @@
 .error {
     display: grid;
     place-items: center;
+    align-content: center;
+    gap: 16px;
+    text-align: center;
     min-height: 70vh;
     padding: 24px 16px;
+}
+
+.error a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    background: var(--action-color);
+    color: var(--action-text-color);
+    font-weight: 600;
+}
+
+.error a:hover {
+    background: var(--action-hover-color);
 }
 
 .error-image {

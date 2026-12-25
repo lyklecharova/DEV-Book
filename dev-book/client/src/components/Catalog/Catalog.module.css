@@ -9,6 +9,15 @@
   background-color: var(--background-color);
 }
 
+.heading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .items {
   height: 370px;
   width: 300px;

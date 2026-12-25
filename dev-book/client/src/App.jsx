@@ -1,5 +1,5 @@
-import { Routes, Route } from 'react-router-dom';
-import { useState, useCallback, useEffect } from 'react';
+import { Routes, Route, matchPath, useLocation } from 'react-router-dom';
+import { useState, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 
 import { AuthContext } from './contexts/authContext';
 import { clearSession, readSession } from '../service/session';
@@ -22,7 +22,35 @@ import { Login } from './components/Login/Login';
 import { Register } from './components/Register/Register';
 import { Logout } from './components/Logout/Logout';
 
+const pageTitles = {
+    '/': 'Home',
+    '/catalog': 'Catalog',
+    '/books/:bookId': 'Book details',
+    '/login': 'Login',
+    '/register': 'Register',
+    '/logout': 'Logout',
+    '/admin': 'Admin dashboard',
+    '/create-books': 'Suggest a book',
+    '/my-submissions': 'My submissions',
+    '/books/:bookId/edit': 'Edit submission',
+};
+
 function App() {
+    const { pathname } = useLocation();
+    const mainRef = useRef(null);
+    const previousPath = useRef(pathname);
+    const route = Object.keys(pageTitles).find((path) => matchPath(path, pathname));
+    const title = pageTitles[route] ?? '404 — Page not found';
+
+    useLayoutEffect(() => {
+        document.title = `${title} | DEV-Book`;
+        if (previousPath.current !== pathname) {
+            previousPath.current = pathname;
+            mainRef.current.focus({ preventScroll: true });
+            window.scrollTo({ top: 0, behavior: 'instant' });
+        }
+    }, [pathname, title]);
+
     const [{ auth, sessionVersion }, setSession] = useState(() => ({
         auth: readSession(),
         sessionVersion: 0,
@@ -66,7 +94,7 @@ function App() {
     return (
         <AuthContext.Provider value={value}>
             <Header />
-            <main>
+            <main ref={mainRef} tabIndex={-1} aria-label={title}>
                 <Routes>
                     <Route path="/" element={<Home />} />
                     <Route path="/catalog" element={<Catalog />} />

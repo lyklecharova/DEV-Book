@@ -25,8 +25,9 @@ export const Catalog = () => {
 
     return (
         <div className={style['container']}>
+            <h1 className={style.heading}>Catalog</h1>
             {loading && (
-                <div className={style['loading']}>
+                <div className={style['loading']} role="status">
                     <div className={style['spinner']}></div>
                     <h2>Loading books...</h2>
                     <p>The server is starting up. This may take a moment.</p>
@@ -34,7 +35,7 @@ export const Catalog = () => {
             )}
 
             {!loading && error && (
-                <h2 className={style['error']}>
+                <h2 className={style['error']} role="alert">
                     Unable to load books. Please try again later.
                 </h2>
             )}
