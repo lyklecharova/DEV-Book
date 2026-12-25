@@ -1,4 +1,3 @@
-export const MAX_LENGTH_PASSWORD = 8;
                 // EMAIL
                             // ([^@\s]+): Matches one or more characters that are not "@" 
                                                 //or whitespace, representing the local part of the email address

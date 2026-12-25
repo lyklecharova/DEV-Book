@@ -1,46 +1,56 @@
-import { useContext, useState } from 'react';
+import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 
 import { AuthContext } from '../../contexts/authContext';
-import {
-    EMAIL_PATERN,
-    MAX_LENGTH_PASSWORD,
-    PASSWORD_PATERN,
-} from '../../constants/constants';
+import { EMAIL_PATERN, PASSWORD_PATERN } from '../../constants/constants';
 import * as userService from '../../../service/userService';
 import { PasswordField } from '../AuthForm/PasswordField';
 import style from '../AuthForm/AuthForm.module.css';
 
+function passwordError(password) {
+    if (new TextEncoder().encode(password).length > 72) {
+        return 'Use at most 72 UTF-8 bytes. Some characters use more than one byte.';
+    }
+    if (PASSWORD_PATERN.test(password)) return '';
+
+    const missing = [];
+    if (password.length < 8) missing.push('at least 8 characters');
+    if (!/[A-Z]/.test(password)) missing.push('an uppercase letter (A–Z)');
+    if (!/[a-z]/.test(password)) missing.push('a lowercase letter (a–z)');
+    if (!/[0-9]/.test(password)) missing.push('a number (0–9)');
+    if (!/[#?!@$%^&*-]/.test(password)) missing.push('a special character (#?!@$%^&*-)');
+    if (!missing.length) return 'Remove line breaks from your password.';
+    return `Your password needs ${missing.join(', ')}.`;
+}
+
 export const Register = () => {
     const { isLog } = useContext(AuthContext);
-    const [error, setError] = useState(false);
+    const formRef = useRef(null);
+    const [error, setError] = useState(null);
     const navigate = useNavigate();
     const [register, setRegister] = useState({
         email: '',
         password: '',
         confirmPassword: '',
     });
+    useLayoutEffect(() => {
+        if (error?.field) formRef.current.elements.namedItem(error.field).focus();
+    }, [error]);
+
     if (isLog) {
-        // navigate('/');
         return <Navigate to="/" replace />;
     }
 
     const onChange = (e) => {
         const { name, value } = e.target;
+        if (error && (!error.field || error.field === name ||
+            (error.field === 'confirmPassword' && name === 'password'))) {
+            setError(null);
+        }
         setRegister((prevRegister) => ({
             ...prevRegister,
             [name]: value,
         }));
-    };
-
-    const checkPasswordStrength = (password) => {
-        // Check for length
-        if (!PASSWORD_PATERN.test(password)) {
-            // If password does not match the pattern, return 0
-            return 0;
-        }
-        // Otherwise, return the length of the password
-        return password.length;
     };
 
     const onSubmitHandler = async (e) => {
@@ -50,34 +60,28 @@ export const Register = () => {
         // Check for empty fields
         if (!email || !password || !confirmPassword) {
             // Setting an error message if either field is empty
-            setError('Please fill in all fields.');
+            setError({ message: 'Please fill in all fields.' });
             return;
         }
 
         // Email validation
         if (email.length > 254 || !EMAIL_PATERN.test(email)) {
-            setError('Please enter a valid email address.');
+            setError({ field: 'email', message: 'Please enter a valid email address.' });
             return;
         }
 
-        // Check if password and confirm password match
+        const message = passwordError(password);
+        if (message) {
+            setError({ field: 'password', message });
+            return;
+        }
+
         if (password !== confirmPassword) {
-            setError('Passwords  do not match.');
-            return;
-        }
-        if (new TextEncoder().encode(password).length > 72) {
-            setError('Password must be at most 72 UTF-8 bytes.');
+            setError({ field: 'confirmPassword', message: 'Passwords do not match.' });
             return;
         }
 
-        const passwordStrength = checkPasswordStrength(password);
-        if (passwordStrength < MAX_LENGTH_PASSWORD) {
-            setError(
-                'Password should be at least 8 characters long\nand contain a mix of letters, numbers, and special characters.',
-            );
-            return;
-        }
-
+        setError(null);
         try {
             // Check if user already exists with the same email
             await userService.register(register);
@@ -86,13 +90,13 @@ export const Register = () => {
             navigate('/login');
         } catch (error) {
             // Handle registration failure
-            setError(error.message);
+            setError({ message: error.message });
         }
     };
 
     return (
         <div className={style.page}>
-            <form onSubmit={onSubmitHandler} className={style.form}>
+            <form ref={formRef} onSubmit={onSubmitHandler} className={style.form}>
                 <h1>Register</h1>
                 <div className={style.field}>
                     <label htmlFor="email">
@@ -105,19 +109,36 @@ export const Register = () => {
                         value={register.email}
                         onChange={onChange}
                         autoComplete="email"
+                        aria-invalid={error?.field === 'email' || undefined}
+                        aria-describedby={error?.field === 'email' ? 'register-error' : undefined}
                         maxLength={254}
                         placeholder="Email..."
                         required
                     />
                 </div>
 
-                <PasswordField id="password" label="Password" name="password"
-                    value={register.password} onChange={onChange}
-                    placeholder="Password..." autoComplete="new-password" required />
+                <div className={style.passwordGroup}>
+                    <PasswordField id="password" label="Password" name="password"
+                        value={register.password} onChange={onChange}
+                        aria-invalid={error?.field === 'password' || undefined}
+                        aria-describedby={error?.field === 'password' ? 'password-error' : 'password-requirements'}
+                        placeholder="Password..." autoComplete="new-password" required />
+                    {error?.field === 'password' ? (
+                        <small id="password-error" className={style.error} role="alert">{error.message}</small>
+                    ) : (
+                        <small id="password-requirements" className={style.passwordHint}>
+                            At least 8 characters, including uppercase, lowercase, a number and a special character.
+                        </small>
+                    )}
+                </div>
                 <PasswordField id="confirmPassword" label="Confirm password" name="confirmPassword"
                     value={register.confirmPassword} onChange={onChange}
+                    aria-invalid={error?.field === 'confirmPassword' || undefined}
+                    aria-describedby={error?.field === 'confirmPassword' ? 'register-error' : undefined}
                     placeholder="Confirm password..." autoComplete="new-password" required />
-                {error && <p className={style.error} role="alert">{error}</p>}
+                {error && error.field !== 'password' && (
+                    <p id="register-error" className={style.error} role="alert">{error.message}</p>
+                )}
                 <input
                     type="submit"
                     value="Register"

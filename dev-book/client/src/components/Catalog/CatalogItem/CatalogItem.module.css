@@ -55,7 +55,12 @@
   color: var(--secondary-text-color);
 }
 
+.error {
+  color: var(--danger-color);
+}
+
 .content-btn {
+  margin-top: auto;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -84,6 +89,10 @@
   background: var(--action-color);
   color: var(--action-text-color);
   text-decoration: none;
+}
+
+.content-btn + .details-button {
+  margin-top: 0;
 }
 
 .details-button:hover {

@@ -66,7 +66,7 @@ The create and edit forms send `multipart/form-data` with `title`, `url`, `addit
 - Startup validates required configuration and creates an expiry index on the `rate_limits` collection. The startup identity needs permission to create the index. The runtime identity needs access to the collection. A production signing secret must be at least 32 bytes. Plan any existing secret rotation explicitly.
 - Use `GET /health` for process liveness and `GET /ready` for a bounded MongoDB readiness check. During counter store outages protected write and account endpoints return 503.
 
-- Vercel uses `dev-book/client` as the root. Its CSP connect source and build-time `VITE_API_URL` must refer to the same API origin.
+- The Render frontend is built from `dev-book/client`. Its CSP connect source and build-time `VITE_API_URL` must refer to the same API origin.
 
 ### MongoDB catalog reads and connection planning
 

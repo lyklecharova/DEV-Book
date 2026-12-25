@@ -2,7 +2,7 @@
 
 DEV-Book is a moderated catalog of programming books and learning resources. Readers can browse approved resources, contributors can submit and track their own entries, and moderators review what goes public.
 
-[Live demo](https://dev-book-jade.vercel.app/) · The live site shows the currently deployed version.
+[Live demo](https://dev-book-client-sqdd.onrender.com) · The live site shows the currently deployed version.
 
 **Stack** · React, Vite and CSS Modules · Node.js and Express · MongoDB and Mongoose · Google Cloud Storage
 
